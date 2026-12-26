@@ -1,0 +1,82 @@
+sheets:
+  summary: Resumen
+  reorder: Reponer ya
+  liquidate: Liquidar
+  sku_detail: Detalle SKU
+  data_quality: Calidad de datos
+
+kpi:
+  revenue: "Facturación 12m"
+  margin_pct: "Margen bruto"
+  dead_stock_eur: "Stock muerto"
+  reorder_count: "SKU a reponer ya"
+
+charts:
+  monthly_revenue_title: "Facturación mensual por clase ABC"
+  month_axis: "Mes"
+  revenue_axis: "Facturación (€)"
+  matrix_title: "Matriz ABC × XYZ (SKU / % facturación)"
+
+columns:
+  sku: SKU
+  description: Descripción
+  family: Familia
+  abc_class: Clase ABC
+  xyz_class: Clase XYZ
+  abc_xyz: ABC/XYZ
+  revenue: Facturación (€)
+  margin: Margen (€)
+  margin_pct: Margen (%)
+  stock_units: Stock (uds)
+  avg_daily_sales: Venta diaria (90d)
+  coverage_days: Cobertura (días)
+  lead_time_days: Plazo entrega (días)
+  safety_stock_days: Stock seguridad (días)
+  reorder_point: Punto de pedido
+  suggested_order: Cantidad a pedir
+  supplier: Proveedor
+  days_without_sales: Días sin ventas
+  unit_cost: Coste unit. (€)
+  frozen_capital: Capital inmovilizado (€)
+  status: Estado
+  file: Archivo
+  issue_type: Tipo de incidencia
+  action: Acción
+  count: Filas afectadas
+  details: Detalle
+
+statuses:
+  reorder: Reponer ya
+  liquidate: Liquidar
+  overstock: Sobrestock
+  ok: Correcto
+
+quality_issues:
+  duplicate_sales_removed: "Duplicados exactos en ventas eliminados"
+  returns_detected: "Devoluciones (cantidades negativas) conservadas"
+  sku_normalized: "SKU normalizados (espacios / ceros iniciales)"
+  units_text_cleaned: "Unidades con texto limpiadas"
+  multi_location_aggregated: "SKU en múltiples ubicaciones agregados"
+  price_text_cleaned: "Costes con símbolo de moneda limpiados"
+  supplier_duplicate_sku: "SKU duplicados en tarifa (se tomó última fila)"
+  missing_cost: "SKU sin coste en tarifa de proveedores"
+  family_typo_normalized: "Familias con tildes/errores unificadas"
+  invalid_rows_discarded: "Filas inválidas descartadas"
+
+notifications:
+  title: "Informe de stock — {date}"
+  reorder_line: "Reponer ya: {total} SKU ({class_a} clase A)"
+  dead_stock_line: "Stock muerto: {total} SKU · {amount} € inmovilizados"
+  overstock_line: "Sobrestock: {total} SKU"
+  quality_line: "Calidad de datos: {corrected} filas corregidas, {discarded} descartadas"
+
+errors:
+  file_not_found: "No se encontró el archivo requerido: {path}"
+  missing_column: "En '{file}' falta la columna '{column}'. Revisa config/mapping.yaml."
+  file_locked: "No se puede acceder a '{path}'. Ciérralo en Excel e inténtalo de nuevo."
+  missing_env: "Faltan variables de entorno para el envío ({vars}). Revisa tu archivo .env."
+
+quality_actions:
+  corrected: Corregida
+  discarded: Descartada
+  info: Informativa

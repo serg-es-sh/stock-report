@@ -1,0 +1,82 @@
+sheets:
+  summary: Summary
+  reorder: Reorder Now
+  liquidate: Liquidate
+  sku_detail: SKU Detail
+  data_quality: Data Quality
+
+kpi:
+  revenue: "12m Revenue"
+  margin_pct: "Gross Margin"
+  dead_stock_eur: "Dead Stock"
+  reorder_count: "SKUs to Reorder"
+
+charts:
+  monthly_revenue_title: "Monthly Revenue by ABC Class"
+  month_axis: "Month"
+  revenue_axis: "Revenue (€)"
+  matrix_title: "ABC × XYZ Matrix (SKUs / % Revenue)"
+
+columns:
+  sku: SKU
+  description: Description
+  family: Family
+  abc_class: ABC Class
+  xyz_class: XYZ Class
+  abc_xyz: ABC/XYZ
+  revenue: Revenue (€)
+  margin: Margin (€)
+  margin_pct: Margin (%)
+  stock_units: Stock (units)
+  avg_daily_sales: Daily Sales (90d)
+  coverage_days: Coverage (days)
+  lead_time_days: Lead Time (days)
+  safety_stock_days: Safety Stock (days)
+  reorder_point: Reorder Point
+  suggested_order: Suggested Order
+  supplier: Supplier
+  days_without_sales: Days Without Sales
+  unit_cost: Unit Cost (€)
+  frozen_capital: Frozen Capital (€)
+  status: Status
+  file: File
+  issue_type: Issue Type
+  action: Action
+  count: Affected Rows
+  details: Details
+
+statuses:
+  reorder: Reorder Now
+  liquidate: Liquidate
+  overstock: Overstock
+  ok: OK
+
+quality_issues:
+  duplicate_sales_removed: "Exact duplicate sales rows removed"
+  returns_detected: "Returns (negative quantities) preserved"
+  sku_normalized: "SKUs normalized (whitespace / leading zeros)"
+  units_text_cleaned: "Text-formatted stock units cleaned"
+  multi_location_aggregated: "Multi-location SKUs aggregated"
+  price_text_cleaned: "Currency-formatted costs cleaned"
+  supplier_duplicate_sku: "Duplicate SKUs in supplier tariff (kept last row)"
+  missing_cost: "SKUs missing cost in supplier tariff"
+  family_typo_normalized: "Family names with typos/accents unified"
+  invalid_rows_discarded: "Invalid rows discarded"
+
+notifications:
+  title: "Stock Report — {date}"
+  reorder_line: "Reorder now: {total} SKUs ({class_a} class A)"
+  dead_stock_line: "Dead stock: {total} SKUs · {amount} € tied up"
+  overstock_line: "Overstock: {total} SKUs"
+  quality_line: "Data quality: {corrected} rows corrected, {discarded} discarded"
+
+errors:
+  file_not_found: "Required file not found: {path}"
+  missing_column: "Missing column '{column}' in '{file}'. Check config/mapping.yaml."
+  file_locked: "Cannot access '{path}'. Close it in Excel and try again."
+  missing_env: "Missing environment variables for delivery ({vars}). Check your .env file."
+
+quality_actions:
+  corrected: Corrected
+  discarded: Discarded
+  info: Info

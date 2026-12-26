@@ -1,0 +1,27 @@
+locale: es
+
+paths:
+  input_dir: data
+  output_dir: out
+
+abc:
+  class_a_max_share: 0.80
+  class_b_max_share: 0.95
+
+xyz:
+  class_x_max_cv: 0.25
+  class_y_max_cv: 0.50
+
+inventory:
+  coverage_window_days: 90
+  dead_stock_days: 90
+  overstock_days: 180
+  overstock_days_cz: 120
+  replenishment_horizon_days: 30
+  safety_stock_days:
+    X: 7
+    Y: 14
+    Z: 21
+  reorder_classes:
+    - A
+    - B

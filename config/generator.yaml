@@ -1,0 +1,38 @@
+seed: 42
+company_name: "Suministros Atlántico"
+sku_count: 300
+months: 12
+target_sales_rows: 20000
+end_date: "2026-12-20"
+
+warehouse_title: "INVENTARIO GENERAL DE ALMACÉN - SUMINISTROS ATLÁNTICO"
+warehouse_subtitle: "Exportación ERP automática"
+units_suffix: "uds"
+currency_symbol: "€"
+location_prefix: "PASILLO-"
+customer_prefix: "CLI-"
+invoice_prefix: "FAC-"
+
+product_prefixes:
+  - "Tornillo"
+  - "Arandela"
+  - "Válvula"
+  - "Llave"
+  - "Tuberia"
+  - "Cable"
+  - "Taladro"
+  - "Broca"
+  - "Guante"
+  - "Sellador"
+
+families:
+  - canonical: "Ferretería"
+    typo: "Ferreteria"
+  - canonical: "Fontanería"
+    typo: "Fontaneria"
+  - canonical: "Electricidad"
+    typo: "Electricidád"
+  - canonical: "Iluminación"
+    typo: "Iluminacion"
+  - canonical: "Protección"
+    typo: "Proteccion"

@@ -1,0 +1,86 @@
+# Stock Report — Qué pedir y qué liquidar en un solo comando
+
+> [Read in English](README.md)
+
+Automatización ligera en Python que sustituye ~2 horas manuales de cruces en Excel cada lunes por un informe accionable en **~2 segundos**. ABC/XYZ es el motor interno; el responsable de negocio recibe directamente listas de decisión: **Reponer ya**, **Liquidar** y **Calidad de datos**.
+
+> *Nota: los datos de ejemplo corresponden a la empresa ficticia «Suministros Atlántico» y se generan de forma determinista con `generate_data.py`.*
+
+## Antes y después
+
+| Exportaciones «sucias» del ERP (`data/`) | Resumen ejecutivo (`out/`) |
+| --- | --- |
+| ![Antes](docs/antes.png) | ![Después](docs/despues.png) |
+
+*(Coloca tus capturas en `docs/antes.png` y `docs/despues.png`; puedes copiar `out/stock_summary_2026-12-20.png` como `docs/despues.png`.)*
+
+## Qué hace el pipeline
+
+1. **Ingesta y limpieza (`loader.py`, `quality.py`):** lee ventas CSV (`;`, coma decimal, `latin-1`), stock XLSX (cabecera desplazada, celdas combinadas, «12 uds», múltiples ubicaciones) y tarifas multi-hoja («3,45 €», duplicados, tildes inconsistentes).
+2. **Auditoría transparente:** cada fila corregida o descartada queda registrada en la hoja **Calidad de datos**.
+3. **Analítica (`analytics.py`):** clasificación ABC/XYZ, margen bruto, cobertura en días (ventana de 90 días), punto de pedido con stock de seguridad por clase XYZ, cantidad sugerida de pedido, stock muerto y sobrestock.
+4. **Entrega (`excel_builder.py`, `notifier.py`):** genera `stock_report_AAAA-MM-DD.xlsx` (5 hojas sin fórmulas, listo para Excel y LibreOffice), resumen gráfico en PNG y envío opcional por Telegram o correo SMTP.
+
+## Inicio rápido
+
+```bash
+python -m venv .venv
+# Linux / macOS:
+source .venv/bin/activate
+# Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+
+pip install -r requirements.txt
+python generate_data.py
+python -m stock_report
+```
+
+Opciones útiles del CLI:
+
+```bash
+python -m stock_report --locale en
+python -m stock_report --input data/ --out out/ --date 2026-12-20
+python -m stock_report --send telegram   # o email / both (requiere .env)
+```
+
+Pruebas automáticas:
+
+```bash
+python -m pytest
+```
+
+## Rendimiento
+
+- **2 horas manuales → ~2 segundos** (medido en ~20 000 líneas de ventas y 300 SKU: **1.72 s**).
+- Resultado 100% reproducible con el mismo `seed` en `config/generator.yaml`.
+
+## Configuración y notificaciones
+
+- `config/settings.yaml`: idioma por defecto (`es` o `en`), umbrales ABC/XYZ, días de cobertura, stock de seguridad y rutas.
+- `config/mapping.yaml`: nombres de columnas, codificación, separador y hojas del proveedor.
+- `locales/es.yaml` y `locales/en.yaml`: textos de interfaz, hojas de Excel, cabeceras y mensajes.
+- `.env`: copia `.env.example` a `.env` para configurar Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) o SMTP. Nunca subas `.env` al repositorio.
+
+## Ejecución programada
+
+**Linux / macOS (`cron`, todos los lunes a las 07:30):**
+
+```cron
+30 7 * * 1 cd /ruta/a/stock-report && /ruta/a/stock-report/.venv/bin/python -m stock_report --send telegram >> /ruta/a/stock-report/cron.log 2>&1
+```
+
+**Windows (Programador de tareas / Task Scheduler):**
+
+1. Crea una tarea básica con desencadenador semanal (lunes, 07:30).
+2. Acción: **Iniciar un programa**.
+3. Programa: `D:\ruta\a\stock-report\.venv\Scripts\python.exe`
+4. Argumentos: `-m stock_report --send telegram`
+5. Iniciar en: `D:\ruta\a\stock-report`
+
+## Cómo adaptarlo a tu ERP
+
+1. Exporta tus archivos de ventas, stock y tarifas de proveedores a `data/`.
+2. Ajusta nombres de columnas, separador, codificación y fila de cabecera en `config/mapping.yaml` (sin tocar código Python).
+3. Define tus umbrales de cobertura, stock de seguridad y días de stock muerto en `config/settings.yaml`.
+4. Si tu ERP usa códigos alfanuméricos sin ceros a la izquierda, establece `sku.pad_length: null`.
+5. Si necesitas integración directa por API/SQL o reglas de compra por lotes mínimos, se puede ampliar fácilmente sobre `loader.py` y `analytics.py`.

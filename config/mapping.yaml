@@ -1,0 +1,37 @@
+sku:
+  pad_length: 6
+
+sales:
+  filename: ventas_erp.csv
+  encoding: latin-1
+  delimiter: ";"
+  decimal: ","
+  date_format: "%d/%m/%Y"
+  columns:
+    date: fecha
+    invoice_id: n_factura
+    sku: sku
+    description: descripcion
+    quantity: cantidad
+    unit_price: precio_unit
+    customer: cliente
+
+stock:
+  filename: stock_almacen.xlsx
+  header_row: 4
+  columns:
+    sku: sku
+    location: ubicación
+    units: unidades
+    last_entry_date: fecha_ultima_entrada
+
+suppliers:
+  filename: tarifa_proveedores.xlsx
+  sheets:
+    - Proveedor_Norte
+    - Proveedor_Sur
+  columns:
+    sku: sku
+    cost: coste
+    lead_time_days: plazo_entrega_dias
+    family: familia
