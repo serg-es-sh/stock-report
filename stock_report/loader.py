@@ -15,6 +15,7 @@ from stock_report.models import LoadedDatasets, UserFacingError
 from stock_report.quality import ACTION_CORRECTED, ACTION_DISCARDED, ACTION_INFO, QualityLog
 
 NUMERIC_REGEX: re.Pattern[str] = re.compile(r"-?\d+(?:[.,]\d+)?")
+MAX_DETAIL_SKUS: int = 6
 
 
 def normalize_sku(raw_value: Any, pad_length: int | None = None) -> tuple[str, bool]:
@@ -154,10 +155,11 @@ def load_sales(
         )
     except PermissionError as exc:
         raise UserFacingError(translator.t("errors.file_locked", path=str(file_path))) from exc
-
+    
     _validate_columns(raw_df, list(cols.values()), file_name, translator)
-
-    # Remove exact duplicate rows
+    quality_log.add(file_name, "rows_read", ACTION_INFO, len(raw_df))
+    
+    # Remove exact duplicate rows    
     before_dedup: int = len(raw_df)
     df: pd.DataFrame = raw_df.drop_duplicates().copy()
     dup_removed: int = before_dedup - len(df)
@@ -236,6 +238,7 @@ def load_stock(
         raise UserFacingError(translator.t("errors.file_locked", path=str(file_path))) from exc
 
     _validate_columns(raw_df, list(cols.values()), file_name, translator)
+    quality_log.add(file_name, "rows_read", ACTION_INFO, len(raw_df))
     df: pd.DataFrame = raw_df.rename(columns={v: k for k, v in cols.items()}).copy()
 
     # Normalize SKUs
@@ -327,7 +330,8 @@ def load_suppliers(
         raise UserFacingError(translator.t("errors.file_locked", path=str(file_path))) from exc
 
     df: pd.DataFrame = pd.concat(frames, ignore_index=True)
-
+    quality_log.add(file_name, "rows_read", ACTION_INFO, len(df))
+    
     # Normalize SKUs
     norm_results: list[tuple[str, bool]] = [
         normalize_sku(val, pad_length) for val in df["sku"]
@@ -375,11 +379,22 @@ def load_suppliers(
     if dup_count > 0:
         df = df.drop_duplicates(subset=["sku"], keep="last").copy()
         quality_log.add(file_name, "supplier_duplicate_sku", ACTION_CORRECTED, dup_count)
-
-    # Log SKUs with missing cost
-    missing_cost_count: int = int(df["cost"].isna().sum())
-    quality_log.add(file_name, "missing_cost", ACTION_INFO, missing_cost_count)
-
+    
+    # Log SKUs with missing cost along with sample affected SKU codes
+    missing_df: pd.DataFrame = df.loc[df["cost"].isna()]
+    missing_cost_skus: list[str] = [str(sku) for sku in missing_df["sku"].tolist()]
+    missing_cost_count: int = len(missing_cost_skus)
+    missing_details: str = ", ".join(missing_cost_skus[:MAX_DETAIL_SKUS])
+    if missing_cost_count > MAX_DETAIL_SKUS:
+        missing_details = f"{missing_details} (+{missing_cost_count - MAX_DETAIL_SKUS})"
+    quality_log.add(
+        file_name,
+        "missing_cost",
+        ACTION_INFO,
+        missing_cost_count,
+        details=missing_details,
+    )
+    
     return df[["sku", "cost", "lead_time_days", "family", "supplier"]]
 
 

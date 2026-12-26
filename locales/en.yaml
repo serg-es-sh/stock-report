@@ -52,6 +52,7 @@ statuses:
   ok: OK
 
 quality_issues:
+  rows_read: "Rows read from source file"
   duplicate_sales_removed: "Exact duplicate sales rows removed"
   returns_detected: "Returns (negative quantities) preserved"
   sku_normalized: "SKUs normalized (whitespace / leading zeros)"
@@ -75,8 +76,20 @@ errors:
   missing_column: "Missing column '{column}' in '{file}'. Check config/mapping.yaml."
   file_locked: "Cannot access '{path}'. Close it in Excel and try again."
   missing_env: "Missing environment variables for delivery ({vars}). Check your .env file."
+  config_not_found: "Configuration file not found: {path}"
+  invalid_date: "Invalid --date '{value}'. Expected format: YYYY-MM-DD."
+  telegram_failed: "Telegram delivery failed ({error}). Verify token, chat ID, and network."
+  invalid_smtp_port: "Invalid SMTP_PORT value: '{value}'."
+  smtp_failed: "SMTP delivery failed ({error}). Verify SMTP settings in .env."
 
 quality_actions:
   corrected: Corrected
   discarded: Discarded
   info: Info
+
+cli:
+  sent_telegram: "Sent summary via Telegram."
+  sent_email: "Sent report via email."
+  excel_output: "Excel report: {path}"
+  png_output: "PNG summary:  {path}"
+  completed_in: "Completed in {seconds:.2f}s"

@@ -75,8 +75,20 @@ errors:
   missing_column: "En '{file}' falta la columna '{column}'. Revisa config/mapping.yaml."
   file_locked: "No se puede acceder a '{path}'. Ciérralo en Excel e inténtalo de nuevo."
   missing_env: "Faltan variables de entorno para el envío ({vars}). Revisa tu archivo .env."
+  config_not_found: "No se encontró el archivo de configuración: {path}"
+  invalid_date: "Fecha inválida '{value}' en --date. Formato esperado: YYYY-MM-DD."
+  telegram_failed: "Error al enviar por Telegram ({error}). Revisa token, chat ID y conexión."
+  invalid_smtp_port: "Valor inválido en SMTP_PORT: '{value}'."
+  smtp_failed: "Error al enviar correo SMTP ({error}). Revisa la configuración en .env."
 
 quality_actions:
   corrected: Corregida
   discarded: Descartada
   info: Informativa
+
+cli:
+  sent_telegram: "Resumen enviado por Telegram."
+  sent_email: "Informe enviado por correo electrónico."
+  excel_output: "Informe Excel: {path}"
+  png_output: "Resumen PNG:   {path}"
+  completed_in: "Completado en {seconds:.2f}s"

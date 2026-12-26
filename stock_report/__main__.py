@@ -32,11 +32,12 @@ SEND_BOTH: str = "both"
 SEND_CHOICES: tuple[str, ...] = (SEND_TELEGRAM, SEND_EMAIL, SEND_BOTH)
 
 
-def _load_yaml_file(path: Path) -> dict[str, Any]:
+def _load_yaml_file(path: Path, translator: Translator) -> dict[str, Any]:
     """Load a YAML configuration file into a dictionary.
 
     Args:
         path: Path to the YAML file.
+        translator: Active Translator instance.
 
     Returns:
         Parsed YAML mapping.
@@ -45,16 +46,17 @@ def _load_yaml_file(path: Path) -> dict[str, Any]:
         UserFacingError: If the configuration file cannot be found or read.
     """
     if not path.is_file():
-        raise UserFacingError(f"Configuration file not found: {path}")
+        raise UserFacingError(translator.t("errors.config_not_found", path=str(path)))
     with path.open("r", encoding="utf-8") as file_handle:
         return yaml.safe_load(file_handle) or {}
 
 
-def _parse_iso_date(raw_date: str | None) -> date | None:
+def _parse_iso_date(raw_date: str | None, translator: Translator) -> date | None:
     """Parse an optional YYYY-MM-DD date string.
 
     Args:
         raw_date: Optional ISO date string from CLI.
+        translator: Active Translator instance.
 
     Returns:
         Parsed date object or None.
@@ -67,9 +69,7 @@ def _parse_iso_date(raw_date: str | None) -> date | None:
     try:
         return date.fromisoformat(raw_date)
     except ValueError as exc:
-        raise UserFacingError(
-            f"Invalid --date '{raw_date}'. Expected format: YYYY-MM-DD."
-        ) from exc
+        raise UserFacingError(translator.t("errors.invalid_date", value=raw_date)) from exc
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -135,18 +135,21 @@ def run_pipeline(args: argparse.Namespace) -> None:
     """
     start_time: float = time.perf_counter()
     load_dotenv()
+    
+    translator: Translator = Translator(locale=args.locale or DEFAULT_LOCALE)
 
-    settings: dict[str, Any] = _load_yaml_file(args.settings)
-    mapping: dict[str, Any] = _load_yaml_file(args.mapping)
+    settings: dict[str, Any] = _load_yaml_file(args.settings, translator)
+    mapping: dict[str, Any] = _load_yaml_file(args.mapping, translator)
 
     locale: str = args.locale or str(settings.get("locale", DEFAULT_LOCALE))
-    translator: Translator = Translator(locale=locale)
+    if locale != translator.locale:
+        translator = Translator(locale=locale)
 
     paths_cfg: dict[str, Any] = settings.get("paths", {})
     input_dir: Path = args.input or Path(str(paths_cfg.get("input_dir", "data")))
     output_dir: Path = args.out or Path(str(paths_cfg.get("output_dir", "out")))
-    as_of_date: date | None = _parse_iso_date(args.date)
-
+    as_of_date: date | None = _parse_iso_date(args.date, translator)
+    
     quality_log: QualityLog = QualityLog()
     datasets = load_all_datasets(
         input_dir=input_dir,
@@ -164,6 +167,10 @@ def run_pipeline(args: argparse.Namespace) -> None:
     if args.send in (SEND_TELEGRAM, SEND_BOTH):
         send_telegram(png_path, message, translator)
         print("Sent summary via Telegram.")
+    
+    if args.send in (SEND_TELEGRAM, SEND_BOTH):
+        send_telegram(png_path, message, translator)
+        print(translator.t("cli.sent_telegram"))
 
     if args.send in (SEND_EMAIL, SEND_BOTH):
         subject: str = translator.t(
@@ -171,13 +178,13 @@ def run_pipeline(args: argparse.Namespace) -> None:
             date=result.as_of_date.strftime("%d/%m/%Y"),
         )
         send_email(png_path, excel_path, subject, message, translator)
-        print("Sent report via email.")
+        print(translator.t("cli.sent_email"))
 
     elapsed: float = time.perf_counter() - start_time
     print(message)
-    print(f"\nExcel report: {excel_path.resolve()}")
-    print(f"PNG summary:  {png_path.resolve()}")
-    print(f"Completed in {elapsed:.2f}s")
+    print(f"\n{translator.t('cli.excel_output', path=excel_path.resolve())}")
+    print(translator.t("cli.png_output", path=png_path.resolve()))
+    print(translator.t("cli.completed_in", seconds=elapsed))
 
 
 def main() -> None:

@@ -399,7 +399,7 @@ def send_telegram(
     except requests.RequestException as exc:
         # Never expose the full bot URL containing the token in error messages
         raise UserFacingError(
-            f"Telegram delivery failed ({type(exc).__name__}). Verify token, chat ID, and network."
+            translator.t("errors.telegram_failed", error=type(exc).__name__)
         ) from exc
 
 
@@ -433,12 +433,14 @@ def send_email(
         "SMTP_TO",
     )
     env: dict[str, str] = _require_env_vars(required, translator)
-
+    
     try:
         port: int = int(env["SMTP_PORT"])
     except ValueError as exc:
-        raise UserFacingError(f"Invalid SMTP_PORT value: '{env['SMTP_PORT']}'.") from exc
-
+        raise UserFacingError(
+            translator.t("errors.invalid_smtp_port", value=env["SMTP_PORT"])
+        ) from exc
+    
     email_msg: EmailMessage = EmailMessage()
     email_msg["Subject"] = subject
     email_msg["From"] = env["SMTP_FROM"]
@@ -465,5 +467,5 @@ def send_email(
             server.send_message(email_msg)
     except (smtplib.SMTPException, OSError) as exc:
         raise UserFacingError(
-            f"SMTP delivery failed ({type(exc).__name__}). Verify SMTP settings in .env."
+            translator.t("errors.smtp_failed", error=type(exc).__name__)
         ) from exc
