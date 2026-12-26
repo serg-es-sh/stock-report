@@ -283,7 +283,7 @@ def render_summary_png(
     for spine in ax_matrix.spines.values():
         spine.set_edgecolor(COLOR_BORDER)
 
-    # Stacked bar chart (left=0.49 -> generous gap from matrix right edge 0.395)
+    # Stacked bar chart (left=0.50 -> generous gap from matrix right edge 0.385)
     ax_chart = fig.add_axes((0.50, 0.14, 0.47, 0.39))
     ax_chart.yaxis.set_major_formatter(FuncFormatter(_format_revenue_tick))
     

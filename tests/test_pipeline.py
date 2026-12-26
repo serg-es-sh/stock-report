@@ -116,7 +116,8 @@ def test_send_telegram_success_and_token_redaction(
         captured["has_photo"] = "photo" in files
         captured["timeout"] = timeout
         return _DummyResponse()
-
+    """Capture outgoing Telegram request payload."""
+    
     monkeypatch.setattr(requests, "post", fake_post)
     send_telegram(image_path, "Test summary caption", translator)
 

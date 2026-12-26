@@ -12,7 +12,6 @@ Automatización ligera en Python que sustituye ~2 horas manuales de cruces en Ex
 | --- | --- |
 | ![Antes](docs/antes.png) | ![Después](docs/despues.png) |
 
-*(Coloca tus capturas en `docs/antes.png` y `docs/despues.png`; puedes copiar `out/stock_summary_2026-12-20.png` como `docs/despues.png`.)*
 
 ## Qué hace el pipeline
 

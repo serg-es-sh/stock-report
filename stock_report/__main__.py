@@ -166,10 +166,6 @@ def run_pipeline(args: argparse.Namespace) -> None:
 
     if args.send in (SEND_TELEGRAM, SEND_BOTH):
         send_telegram(png_path, message, translator)
-        print("Sent summary via Telegram.")
-    
-    if args.send in (SEND_TELEGRAM, SEND_BOTH):
-        send_telegram(png_path, message, translator)
         print(translator.t("cli.sent_telegram"))
 
     if args.send in (SEND_EMAIL, SEND_BOTH):

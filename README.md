@@ -12,8 +12,6 @@ Lightweight Python automation that turns ~2 hours of weekly manual ERP spreadshe
 | --- | --- |
 | ![Before](docs/antes.png) | ![After](docs/despues.png) |
 
-*(Place your screenshots in `docs/antes.png` and `docs/despues.png`; you can copy `out/stock_summary_2026-12-20.png` to `docs/despues.png`.)*
-
 ## Pipeline Overview
 
 1. **Ingestion & Cleaning (`loader.py`, `quality.py`):** reads dirty sales CSVs (`;`, decimal commas, `latin-1`), warehouse stock XLSX (offset headers, merged cells, text units like `"12 uds"`, multi-location SKUs), and multi-sheet supplier tariffs (currency strings, duplicate SKUs keeping last row, inconsistent accents).

@@ -52,6 +52,7 @@ statuses:
   ok: Correcto
 
 quality_issues:
+  rows_read: "Filas leídas del archivo origen"
   duplicate_sales_removed: "Duplicados exactos en ventas eliminados"
   returns_detected: "Devoluciones (cantidades negativas) conservadas"
   sku_normalized: "SKU normalizados (espacios / ceros iniciales)"
