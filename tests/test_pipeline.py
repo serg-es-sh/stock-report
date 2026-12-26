@@ -11,6 +11,9 @@ import pandas as pd
 import pytest
 import requests
 
+import openpyxl
+from stock_report.excel_builder import build_excel_report
+
 from generate_data import (
     build_sku_catalog,
     generate_sales_csv,
@@ -128,8 +131,9 @@ def test_send_telegram_success_and_token_redaction(
 
     # Simulate a network exception containing the token and verify it is redacted
     def fake_failing_post(*args: Any, **kwargs: Any) -> Any:
+        """Raise a simulated connection error containing the bot token."""
         raise requests.ConnectionError(f"Connection failed for {secret_token}")
-
+    
     monkeypatch.setattr(requests, "post", fake_failing_post)
     with pytest.raises(UserFacingError) as exc_info:
         send_telegram(image_path, "Test summary caption", translator)
@@ -194,6 +198,29 @@ def test_pipeline_reproducibility_and_audit_log(tmp_path: Path) -> None:
     rows_read_entries = [rec for rec in log_first.records if rec.issue_key == "rows_read"]
     assert len(rows_read_entries) == EXPECTED_SOURCE_FILES_COUNT
 
-    missing_cost_entries = [rec for rec in log_first.records if rec.issue_key == "missing_cost"]
-    assert len(missing_cost_entries) == 1
-    assert missing_cost_entries[0].details != ""
+    assert all(rec.details != "" for rec in log_first.records)
+
+
+def test_excel_print_setup_freeze_panes_and_month_labels(tmp_path: Path) -> None:
+    """Verify A4 landscape fit-to-width print setup, B2 freeze on SKU detail, and localized months."""
+    result, quality_log = _generate_and_analyze(tmp_path / "data")
+    translator: Translator = Translator(locale="es")
+    excel_path: Path = build_excel_report(result, quality_log, translator, tmp_path / "out")
+
+    wb: openpyxl.Workbook = openpyxl.load_workbook(excel_path)
+    summary_ws = wb[translator.t("sheets.summary")]
+    detail_ws = wb[translator.t("sheets.sku_detail")]
+    reorder_ws = wb[translator.t("sheets.reorder")]
+
+    assert summary_ws.page_setup.orientation == summary_ws.ORIENTATION_LANDSCAPE
+    assert summary_ws.sheet_properties.pageSetUpPr is not None
+    assert summary_ws.sheet_properties.pageSetUpPr.fitToPage is True
+    assert summary_ws.page_setup.fitToWidth == 1
+    assert summary_ws.page_setup.fitToHeight == 1
+    assert summary_ws["A14"].value == "ene"
+
+    assert reorder_ws.page_setup.fitToWidth == 1
+    assert reorder_ws.page_setup.fitToHeight == 0
+    assert detail_ws.freeze_panes == "B2"
+    assert detail_ws.page_setup.fitToWidth == 1
+    assert detail_ws.page_setup.fitToHeight == 0

@@ -80,16 +80,17 @@ FMT_TEXT: str = "@"
 # Layout constants
 SUMMARY_LAST_COL: int = 9
 KPI_COL_SPANS: tuple[tuple[int, int], ...] = ((1, 2), (3, 4), (6, 7), (8, 9))
+
 SUMMARY_COL_WIDTHS: dict[int, float] = {
     1: 13.0,
     2: 16.0,
     3: 16.0,
     4: 16.0,
     5: 3.5,
-    6: 18.0,
-    7: 18.0,
-    8: 18.0,
-    9: 18.0,
+    6: 19.0,
+    7: 19.0,
+    8: 19.0,
+    9: 19.0,
 }
 TITLE_ROW: int = 1
 KPI_LABEL_ROW: int = 3
@@ -100,8 +101,13 @@ MATRIX_FIRST_DATA_ROW: int = 9
 MONTHLY_HEADER_ROW: int = 13
 MONTHLY_FIRST_DATA_ROW: int = 14
 CHART_ANCHOR_CELL: str = "F7"
-CHART_WIDTH_CM: int = 16
-CHART_HEIGHT_CM: int = 12
+CHART_WIDTH_CM: int = 15
+CHART_HEIGHT_CM: int = 11
+
+PRINT_MARGIN_SIDE_IN: float = 0.4
+PRINT_MARGIN_TOP_BOTTOM_IN: float = 0.5
+PRINT_MARGIN_HEADER_FOOTER_IN: float = 0.25
+
 CHART_STACKED_OVERLAP: int = 100
 CHART_TITLE_FONT_SIZE: int = 1150
 AXIS_TITLE_FONT_SIZE: int = 950
@@ -114,7 +120,7 @@ TABLE_HEADER_HEIGHT: float = 28.0
 TABLE_DATA_HEIGHT: float = 20.0
 
 MIN_COL_WIDTH: float = 10.0
-MAX_COL_WIDTH: float = 52.0
+MAX_COL_WIDTH: float = 60.0
 COL_WIDTH_PADDING: float = 4.0
 WIDTH_SAMPLE_ROWS: int = 200
 
@@ -194,6 +200,56 @@ def _autosize_columns(
         ws.column_dimensions[get_column_letter(col_idx)].width = width
 
 
+def _format_month_label(period_str: str, translator: Translator) -> str:
+    """Convert a 'YYYY-MM' period string into a localized short month label.
+
+    Args:
+        period_str: Year-month string such as '2026-01'.
+        translator: Active Translator instance.
+
+    Returns:
+        Localized short month name (e.g., 'ene' or 'Jan').
+    """
+    parts: list[str] = period_str.split("-")
+    if len(parts) == 2 and parts[1].isdigit():
+        return translator.t(f"months.m{int(parts[1]):02d}")
+    return period_str
+
+
+def _configure_print_layout(
+    ws: Worksheet,
+    fit_to_height: int = 0,
+    print_title_row: int | None = None,
+    print_area: str | None = None,
+) -> None:
+    """Configure A4 landscape print settings fitting all columns onto one page width.
+
+    Args:
+        ws: Target worksheet.
+        fit_to_height: Number of pages tall (1 for single-page summary, 0 for auto).
+        print_title_row: Optional 1-based row index repeated as header on every printed page.
+        print_area: Optional cell range restricting the printed area (e.g., 'A1:I25').
+    """
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    if ws.sheet_properties.pageSetUpPr is not None:
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = fit_to_height
+
+    ws.page_margins.left = PRINT_MARGIN_SIDE_IN
+    ws.page_margins.right = PRINT_MARGIN_SIDE_IN
+    ws.page_margins.top = PRINT_MARGIN_TOP_BOTTOM_IN
+    ws.page_margins.bottom = PRINT_MARGIN_TOP_BOTTOM_IN
+    ws.page_margins.header = PRINT_MARGIN_HEADER_FOOTER_IN
+    ws.page_margins.footer = PRINT_MARGIN_HEADER_FOOTER_IN
+
+    if print_title_row is not None:
+        ws.print_title_rows = f"{print_title_row}:{print_title_row}"
+    if print_area is not None:
+        ws.print_area = print_area
+
+
 def _write_styled_table(
     ws: Worksheet,
     headers: list[str],
@@ -202,6 +258,7 @@ def _write_styled_table(
     highlight_col_idx: int | None = None,
     highlight_fill: PatternFill | None = None,
     header_row: int = 1,
+    freeze_col: str = "A",
 ) -> int:
     """Write a formatted table with navy header, zebra stripes, autofilter, and freeze panes.
 
@@ -257,14 +314,15 @@ def _write_styled_table(
                 cell.alignment = Alignment(horizontal=h_align, vertical="center")
             else:
                 cell.alignment = Alignment(horizontal="left", vertical="center")
-            
+    
     num_cols: int = len(headers)
     if num_cols > 0:
         last_col_letter: str = get_column_letter(num_cols)
         ws.auto_filter.ref = f"A{header_row}:{last_col_letter}{last_row}"
-        ws.freeze_panes = f"A{header_row + 1}"
+        ws.freeze_panes = f"{freeze_col}{header_row + 1}"
         _autosize_columns(ws, header_row, num_cols, last_row)
 
+    _configure_print_layout(ws, fit_to_height=0, print_title_row=header_row)
     return last_row
 
 
@@ -408,8 +466,12 @@ def _build_summary_sheet(
         row_idx = MONTHLY_FIRST_DATA_ROW + r_offset
         monthly_last_row = row_idx
         ws.row_dimensions[row_idx].height = TABLE_DATA_HEIGHT
-
-        m_cell = ws.cell(row=row_idx, column=1, value=str(period_str))
+        
+        m_cell = ws.cell(
+            row=row_idx,
+            column=1,
+            value=_format_month_label(str(period_str), translator),
+        )
         m_cell.font = Font(name=FONT_FAMILY, color=COLOR_TEXT_DARK, size=9)
         m_cell.border = CELL_BORDER
         m_cell.alignment = Alignment(horizontal="center", vertical="center")
@@ -477,8 +539,11 @@ def _build_summary_sheet(
     for idx, series in enumerate(chart.series):
         if idx < len(ABC_SERIES_COLORS) and series.graphicalProperties is not None:
             series.graphicalProperties.solidFill = ABC_SERIES_COLORS[idx]
-
+    
     ws.add_chart(chart, CHART_ANCHOR_CELL)
+    summary_area: str = f"A1:{get_column_letter(SUMMARY_LAST_COL)}{monthly_last_row}"
+    _configure_print_layout(ws, fit_to_height=1, print_area=summary_area)
+
 
 def _build_chart_title(text: str, font_size: int, bold: bool = False) -> Title:
     """Create a non-overlapping openpyxl chart or axis title.
@@ -693,8 +758,15 @@ def _build_detail_sheet(
         18: FMT_EUR_DEC,
         19: FMT_EUR_DEC,
     }
-    last_row: int = _write_styled_table(ws, headers=headers, rows=rows, num_formats=num_formats)
 
+    last_row: int = _write_styled_table(
+        ws,
+        headers=headers,
+        rows=rows,
+        num_formats=num_formats,
+        freeze_col="B",
+    )
+    
     if last_row >= 2:
         coverage_range: str = f"L2:L{last_row}"
         ws.conditional_formatting.add(

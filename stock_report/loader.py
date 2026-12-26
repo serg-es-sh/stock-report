@@ -15,7 +15,25 @@ from stock_report.models import LoadedDatasets, UserFacingError
 from stock_report.quality import ACTION_CORRECTED, ACTION_DISCARDED, ACTION_INFO, QualityLog
 
 NUMERIC_REGEX: re.Pattern[str] = re.compile(r"-?\d+(?:[.,]\d+)?")
-MAX_DETAIL_SKUS: int = 6
+MAX_DETAIL_SKUS: int = 5
+
+
+def _format_sku_examples(skus: list[str], max_items: int = MAX_DETAIL_SKUS) -> str:
+    """Format a compact comma-separated preview of unique SKU codes.
+
+    Args:
+        skus: SKU codes affected by a data quality event.
+        max_items: Maximum number of example codes shown inline.
+
+    Returns:
+        Formatted preview string (e.g., '000012, 000045 (+3)').
+    """
+    unique_skus: list[str] = list(dict.fromkeys(sku for sku in skus if sku))
+    if not unique_skus:
+        return ""
+    preview: str = ", ".join(unique_skus[:max_items])
+    remaining: int = len(unique_skus) - max_items
+    return f"{preview} (+{remaining})" if remaining > 0 else preview
 
 
 def normalize_sku(raw_value: Any, pad_length: int | None = None) -> tuple[str, bool]:
@@ -155,15 +173,31 @@ def load_sales(
         )
     except PermissionError as exc:
         raise UserFacingError(translator.t("errors.file_locked", path=str(file_path))) from exc
-    
+
     _validate_columns(raw_df, list(cols.values()), file_name, translator)
-    quality_log.add(file_name, "rows_read", ACTION_INFO, len(raw_df))
-    
-    # Remove exact duplicate rows    
-    before_dedup: int = len(raw_df)
-    df: pd.DataFrame = raw_df.drop_duplicates().copy()
-    dup_removed: int = before_dedup - len(df)
-    quality_log.add(file_name, "duplicate_sales_removed", ACTION_DISCARDED, dup_removed)
+    raw_sku_col: str = cols["sku"]
+    read_skus: list[str] = [normalize_sku(val, pad_length)[0] for val in raw_df[raw_sku_col]]
+    quality_log.add(
+        file_name,
+        "rows_read",
+        ACTION_INFO,
+        len(raw_df),
+        details=_format_sku_examples(read_skus),
+    )
+
+    # Remove exact duplicate rows and record example SKU codes
+    dup_mask: pd.Series = raw_df.duplicated(keep="first")
+    dup_skus: list[str] = [
+        normalize_sku(val, pad_length)[0] for val in raw_df.loc[dup_mask, raw_sku_col]
+    ]
+    df: pd.DataFrame = raw_df.loc[~dup_mask].copy()
+    quality_log.add(
+        file_name,
+        "duplicate_sales_removed",
+        ACTION_DISCARDED,
+        int(dup_mask.sum()),
+        details=_format_sku_examples(dup_skus),
+    )
 
     # Rename to canonical internal columns
     rename_map: dict[str, str] = {v: k for k, v in cols.items()}
@@ -174,8 +208,14 @@ def load_sales(
         normalize_sku(val, pad_length) for val in df["sku"]
     ]
     df["sku"] = [res[0] for res in norm_results]
-    sku_fixed_count: int = sum(1 for res in norm_results if res[1])
-    quality_log.add(file_name, "sku_normalized", ACTION_CORRECTED, sku_fixed_count)
+    norm_skus: list[str] = [res[0] for res in norm_results if res[1]]
+    quality_log.add(
+        file_name,
+        "sku_normalized",
+        ACTION_CORRECTED,
+        len(norm_skus),
+        details=_format_sku_examples(norm_skus),
+    )
 
     # Parse dates and numeric fields
     df["date"] = pd.to_datetime(df["date"], format=sales_cfg["date_format"], errors="coerce")
@@ -188,21 +228,34 @@ def load_sales(
     )
     invalid_count: int = int(invalid_mask.sum())
     if invalid_count > 0:
+        invalid_skus: list[str] = [str(s) for s in df.loc[invalid_mask, "sku"].tolist()]
         df = df.loc[~invalid_mask].copy()
-        quality_log.add(file_name, "invalid_rows_discarded", ACTION_DISCARDED, invalid_count)
+        quality_log.add(
+            file_name,
+            "invalid_rows_discarded",
+            ACTION_DISCARDED,
+            invalid_count,
+            details=_format_sku_examples(invalid_skus),
+        )
 
     # Track returns (negative quantities) without deleting them
-    returns_count: int = int((df["quantity"] < 0).sum())
+    returns_mask: pd.Series = df["quantity"] < 0
+    returns_count: int = int(returns_mask.sum())
     if returns_count > 0:
         return_pct: float = (returns_count / len(df)) * 100.0
+        return_skus: list[str] = [str(s) for s in df.loc[returns_mask, "sku"].tolist()]
+        return_examples: str = _format_sku_examples(return_skus)
+        return_details: str = (
+            f"{return_pct:.2f}% · {return_examples}" if return_examples else f"{return_pct:.2f}%"
+        )
         quality_log.add(
             file_name,
             "returns_detected",
             ACTION_INFO,
             returns_count,
-            details=f"{return_pct:.2f}%",
+            details=return_details,
         )
-
+        
     df["revenue"] = df["quantity"] * df["unit_price"]
     return df
 
@@ -238,7 +291,6 @@ def load_stock(
         raise UserFacingError(translator.t("errors.file_locked", path=str(file_path))) from exc
 
     _validate_columns(raw_df, list(cols.values()), file_name, translator)
-    quality_log.add(file_name, "rows_read", ACTION_INFO, len(raw_df))
     df: pd.DataFrame = raw_df.rename(columns={v: k for k, v in cols.items()}).copy()
 
     # Normalize SKUs
@@ -248,9 +300,18 @@ def load_stock(
     df["sku"] = [res[0] for res in norm_results]
     quality_log.add(
         file_name,
+        "rows_read",
+        ACTION_INFO,
+        len(raw_df),
+        details=_format_sku_examples(df["sku"].tolist()),
+    )
+    norm_skus: list[str] = [res[0] for res in norm_results if res[1]]
+    quality_log.add(
+        file_name,
         "sku_normalized",
         ACTION_CORRECTED,
-        sum(1 for res in norm_results if res[1]),
+        len(norm_skus),
+        details=_format_sku_examples(norm_skus),
     )
 
     # Clean units text (e.g., '12 uds' -> 12)
@@ -258,32 +319,47 @@ def load_stock(
         parse_numeric_text(val) for val in df["units"]
     ]
     df["units"] = [res[0] for res in parsed_units]
+    cleaned_unit_skus: list[str] = [
+        sku for sku, res in zip(df["sku"].tolist(), parsed_units) if res[1] and res[0] is not None
+    ]
     quality_log.add(
         file_name,
         "units_text_cleaned",
         ACTION_CORRECTED,
-        sum(1 for res in parsed_units if res[1] and res[0] is not None),
+        len(cleaned_unit_skus),
+        details=_format_sku_examples(cleaned_unit_skus),
     )
 
     invalid_mask: pd.Series = (df["sku"] == "") | df["units"].isna()
     invalid_count: int = int(invalid_mask.sum())
     if invalid_count > 0:
+        invalid_skus: list[str] = [str(s) for s in df.loc[invalid_mask, "sku"].tolist()]
         df = df.loc[~invalid_mask].copy()
-        quality_log.add(file_name, "invalid_rows_discarded", ACTION_DISCARDED, invalid_count)
+        quality_log.add(
+            file_name,
+            "invalid_rows_discarded",
+            ACTION_DISCARDED,
+            invalid_count,
+            details=_format_sku_examples(invalid_skus),
+        )
 
     df["last_entry_date"] = pd.to_datetime(
         df["last_entry_date"], dayfirst=True, errors="coerce"
     )
 
     # Aggregate SKUs split across multiple warehouse locations
-    multi_loc_skus: int = int((df.groupby("sku").size() > 1).sum())
+    sku_loc_counts: pd.Series = df.groupby("sku").size()
+    multi_loc_sku_list: list[str] = [
+        str(sku) for sku in sku_loc_counts.loc[sku_loc_counts > 1].index.tolist()
+    ]
     quality_log.add(
         file_name,
         "multi_location_aggregated",
         ACTION_CORRECTED,
-        multi_loc_skus,
+        len(multi_loc_sku_list),
+        details=_format_sku_examples(multi_loc_sku_list),
     )
-
+       
     aggregated: pd.DataFrame = (
         df.groupby("sku", as_index=False)
         .agg(
@@ -330,8 +406,7 @@ def load_suppliers(
         raise UserFacingError(translator.t("errors.file_locked", path=str(file_path))) from exc
 
     df: pd.DataFrame = pd.concat(frames, ignore_index=True)
-    quality_log.add(file_name, "rows_read", ACTION_INFO, len(df))
-    
+
     # Normalize SKUs
     norm_results: list[tuple[str, bool]] = [
         normalize_sku(val, pad_length) for val in df["sku"]
@@ -339,9 +414,18 @@ def load_suppliers(
     df["sku"] = [res[0] for res in norm_results]
     quality_log.add(
         file_name,
+        "rows_read",
+        ACTION_INFO,
+        len(df),
+        details=_format_sku_examples(df["sku"].tolist()),
+    )
+    norm_skus: list[str] = [res[0] for res in norm_results if res[1]]
+    quality_log.add(
+        file_name,
         "sku_normalized",
         ACTION_CORRECTED,
-        sum(1 for res in norm_results if res[1]),
+        len(norm_skus),
+        details=_format_sku_examples(norm_skus),
     )
 
     # Clean currency-formatted costs
@@ -349,11 +433,15 @@ def load_suppliers(
         parse_numeric_text(val) for val in df["cost"]
     ]
     df["cost"] = [res[0] for res in parsed_costs]
+    cleaned_cost_skus: list[str] = [
+        sku for sku, res in zip(df["sku"].tolist(), parsed_costs) if res[1] and res[0] is not None
+    ]
     quality_log.add(
         file_name,
         "price_text_cleaned",
         ACTION_CORRECTED,
-        sum(1 for res in parsed_costs if res[1] and res[0] is not None),
+        len(cleaned_cost_skus),
+        details=_format_sku_examples(cleaned_cost_skus),
     )
 
     df["lead_time_days"] = pd.to_numeric(df["lead_time_days"], errors="coerce")
@@ -370,31 +458,40 @@ def load_suppliers(
     normalized_families: pd.Series = folded_keys.map(
         lambda k: canonical_map.get(k, "") if isinstance(k, str) else ""
     )
-    family_fixed_count: int = int((df["family"] != normalized_families).sum())
+    typo_mask: pd.Series = df["family"] != normalized_families
+    typo_skus: list[str] = [str(s) for s in df.loc[typo_mask, "sku"].tolist()]
     df["family"] = normalized_families
-    quality_log.add(file_name, "family_typo_normalized", ACTION_CORRECTED, family_fixed_count)
+    quality_log.add(
+        file_name,
+        "family_typo_normalized",
+        ACTION_CORRECTED,
+        len(typo_skus),
+        details=_format_sku_examples(typo_skus),
+    )
 
     # Deduplicate SKUs keeping the last row
-    dup_count: int = int(df.duplicated(subset=["sku"], keep="last").sum())
-    if dup_count > 0:
-        df = df.drop_duplicates(subset=["sku"], keep="last").copy()
-        quality_log.add(file_name, "supplier_duplicate_sku", ACTION_CORRECTED, dup_count)
-    
+    dup_mask: pd.Series = df.duplicated(subset=["sku"], keep="last")
+    if bool(dup_mask.any()):
+        dup_skus: list[str] = [str(s) for s in df.loc[dup_mask, "sku"].tolist()]
+        df = df.loc[~dup_mask].copy()
+        quality_log.add(
+            file_name,
+            "supplier_duplicate_sku",
+            ACTION_CORRECTED,
+            len(dup_skus),
+            details=_format_sku_examples(dup_skus),
+        )
+
     # Log SKUs with missing cost along with sample affected SKU codes
-    missing_df: pd.DataFrame = df.loc[df["cost"].isna()]
-    missing_cost_skus: list[str] = [str(sku) for sku in missing_df["sku"].tolist()]
-    missing_cost_count: int = len(missing_cost_skus)
-    missing_details: str = ", ".join(missing_cost_skus[:MAX_DETAIL_SKUS])
-    if missing_cost_count > MAX_DETAIL_SKUS:
-        missing_details = f"{missing_details} (+{missing_cost_count - MAX_DETAIL_SKUS})"
+    missing_cost_skus: list[str] = [str(s) for s in df.loc[df["cost"].isna(), "sku"].tolist()]
     quality_log.add(
         file_name,
         "missing_cost",
         ACTION_INFO,
-        missing_cost_count,
-        details=missing_details,
+        len(missing_cost_skus),
+        details=_format_sku_examples(missing_cost_skus),
     )
-    
+        
     return df[["sku", "cost", "lead_time_days", "family", "supplier"]]
 
 

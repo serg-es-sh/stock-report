@@ -1,25 +1,31 @@
-# Stock Report — What to Reorder and What to Liquidate in One Command
+# Stock Report — Qué pedir y qué liquidar en un solo comando
 
-> [Leer en español](README.es.md)
+> [Read in English](README.en.md)
 
-Lightweight Python automation that turns ~2 hours of weekly manual ERP spreadsheet wrangling into an actionable inventory report in **~2 seconds**. ABC/XYZ runs under the hood; the business owner gets clear action sheets: **Reorder Now**, **Liquidate**, and **Data Quality**.
+Automatización ligera en Python que sustituye ~2 horas manuales de cruces en Excel cada lunes por un informe accionable en **~2 segundos**. ABC/XYZ es el motor interno; el responsable de negocio recibe directamente listas de decisión: **Reponer ya**, **Liquidar** y **Calidad de datos**.
 
-> *Note: Sample datasets represent the fictional distributor "Suministros Atlántico" and are deterministically generated via `generate_data.py`.*
+> *Nota: los datos de ejemplo corresponden a la empresa ficticia «Suministros Atlántico» y se generan de forma determinista con `generate_data.py`.*
 
-## Before & After
+## Antes y después
 
-| Dirty ERP Exports (`data/`) | Executive Summary (`out/`) |
+| Exportaciones «sucias» del ERP (`data/`) | Resumen ejecutivo (`out/`) |
 | --- | --- |
-| ![Before](docs/antes.png) | ![After](docs/despues.png) |
+| ![Antes](docs/antes.png) | ![Después](docs/despues.png) |
 
-## Pipeline Overview
+### Acción directa: hoja «Reponer ya»
 
-1. **Ingestion & Cleaning (`loader.py`, `quality.py`):** reads dirty sales CSVs (`;`, decimal commas, `latin-1`), warehouse stock XLSX (offset headers, merged cells, text units like `"12 uds"`, multi-location SKUs), and multi-sheet supplier tariffs (currency strings, duplicate SKUs keeping last row, inconsistent accents).
-2. **Transparent Audit:** every corrected or discarded row is logged on the **Data Quality** sheet.
-3. **Analytics (`analytics.py`):** ABC/XYZ classification, gross margin, 90-day coverage, reorder point with XYZ-based safety stock, suggested order quantity, dead stock, and overstock alerts.
-4. **Output (`excel_builder.py`, `notifier.py`):** builds a 5-sheet formatted `.xlsx` (formula-free for full Excel/LibreOffice compatibility), a PNG executive dashboard, and optional Telegram or SMTP delivery.
+El resultado clave para el responsable de compras cada lunes: artículos ordenados por urgencia con su **Cantidad a pedir** y proveedor listos para cursar el pedido.
 
-## Quick Start
+![Hoja Reponer ya con Cantidad a pedir](docs/reponer.png)
+
+## Qué hace el pipeline
+
+1. **Ingesta y limpieza (`loader.py`, `quality.py`):** lee ventas CSV (`;`, coma decimal, `latin-1`), stock XLSX (cabecera desplazada, celdas combinadas, «12 uds», múltiples ubicaciones) y tarifas multi-hoja («3,45 €», duplicados, tildes inconsistentes).
+2. **Auditoría transparente:** cada fila leída, corregida o descartada queda registrada con ejemplos de SKU en la hoja **Calidad de datos**.
+3. **Analítica (`analytics.py`):** clasificación ABC/XYZ, margen bruto, cobertura en días (ventana de 90 días), punto de pedido con stock de seguridad por clase XYZ, cantidad sugerida de pedido, stock muerto y sobrestock.
+4. **Entrega (`excel_builder.py`, `notifier.py`):** genera `stock_report_AAAA-MM-DD.xlsx` (5 hojas sin fórmulas, listo para Excel, LibreOffice e impresión en A4 horizontal), resumen gráfico en PNG y envío opcional por Telegram o correo SMTP.
+
+## Inicio rápido
 
 ```bash
 python -m venv .venv
@@ -33,52 +39,52 @@ python generate_data.py
 python -m stock_report
 ```
 
-CLI options:
+Opciones útiles del CLI:
 
 ```bash
 python -m stock_report --locale en
-python -m stock_report --input data/ --out out/ --date 2026-12-20
-python -m stock_report --send telegram   # or email / both (requires .env)
+python -m stock_report --input data/ --out out/ --date 2026-12-18
+python -m stock_report --send telegram   # o email / both (requiere .env)
 ```
 
-Run tests:
+Pruebas automáticas:
 
 ```bash
 python -m pytest
 ```
 
-## Performance & Reproducibility
+## Rendimiento
 
-- **2 manual hours → ~2 seconds** (~20,000 sales rows and 300 SKUs processed in **1.72 s**).
-- Fully deterministic output for the same `seed` in `config/generator.yaml`.
+- **2 horas manuales → ~2 segundos** (medido en ~20 000 líneas de ventas y 300 SKU).
+- Resultado 100% reproducible con el mismo `seed` en `config/generator.yaml`.
 
-## Configuration & Localization
+## Configuración y notificaciones
 
-- `config/settings.yaml`: default locale (`es` or `en`), ABC/XYZ cutoffs, safety stock days, dead-stock and overstock thresholds.
-- `config/mapping.yaml`: source filenames, column names, delimiters, encodings, and supplier sheet names.
-- `locales/es.yaml` & `locales/en.yaml`: all UI labels, Excel sheet names, headers, and notification templates.
-- `.env`: copy `.env.example` to `.env` for Telegram Bot API or SMTP credentials. Never commit `.env`.
+- `config/settings.yaml`: idioma por defecto (`es` o `en`), umbrales ABC/XYZ, días de cobertura, stock de seguridad y rutas.
+- `config/mapping.yaml`: nombres de columnas, codificación, separador y hojas del proveedor.
+- `locales/es.yaml` y `locales/en.yaml`: textos de interfaz, hojas de Excel, cabeceras, meses y mensajes.
+- `.env`: copia `.env.example` a `.env` para configurar Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) o SMTP. Nunca subas `.env` al repositorio.
 
-## Scheduled Execution
+## Ejecución programada
 
-**Linux / macOS (`cron`, Mondays at 07:30):**
+**Linux / macOS (`cron`, todos los lunes a las 07:30):**
 
 ```cron
-30 7 * * 1 cd /path/to/stock-report && /path/to/stock-report/.venv/bin/python -m stock_report --send telegram >> /path/to/stock-report/cron.log 2>&1
+30 7 * * 1 cd /ruta/a/stock-report && /ruta/a/stock-report/.venv/bin/python -m stock_report --send telegram >> /ruta/a/stock-report/cron.log 2>&1
 ```
 
-**Windows (Task Scheduler):**
+**Windows (Programador de tareas / Task Scheduler):**
 
-1. Create a weekly task (Monday, 07:30).
-2. Action: **Start a program**.
-3. Program/script: `D:\path\to\stock-report\.venv\Scripts\python.exe`
-4. Arguments: `-m stock_report --send telegram`
-5. Start in: `D:\path\to\stock-report`
+1. Crea una tarea básica con desencadenador semanal (lunes, 07:30).
+2. Acción: **Iniciar un programa**.
+3. Programa: `D:\ruta\a\stock-report\.venv\Scripts\python.exe`
+4. Argumentos: `-m stock_report --send telegram`
+5. Iniciar en: `D:\ruta\a\stock-report`
 
-## Adapting to Your ERP
+## Cómo adaptarlo a tu ERP
 
-1. Drop your sales, warehouse stock, and supplier tariff exports into `data/`.
-2. Update column names, delimiters, encoding, and header row in `config/mapping.yaml` (no code changes required).
-3. Tune coverage, safety stock, and dead-stock rules in `config/settings.yaml`.
-4. Set `sku.pad_length: null` if your ERP uses alphanumeric SKUs without leading-zero padding.
-5. Need direct ERP API/SQL connectors or supplier MOQ rounding? Extend `loader.py` and `analytics.py` cleanly without changing the output layer.
+1. Exporta tus archivos de ventas, stock y tarifas de proveedores a `data/`.
+2. Ajusta nombres de columnas, separador, codificación y fila de cabecera en `config/mapping.yaml` (sin tocar código Python).
+3. Define tus umbrales de cobertura, stock de seguridad y días de stock muerto en `config/settings.yaml`.
+4. Si tu ERP usa códigos alfanuméricos sin ceros a la izquierda, establece `sku.pad_length: null`.
+5. Si necesitas integración directa por API/SQL o reglas de compra por lotes mínimos, se puede ampliar fácilmente sobre `loader.py` y `analytics.py`.

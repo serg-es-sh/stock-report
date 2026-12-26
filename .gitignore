@@ -9,6 +9,9 @@ venv/
 data/
 out/
 
+# Other files
+_other/
+
 # Python caches
 __pycache__/
 *.py[cod]

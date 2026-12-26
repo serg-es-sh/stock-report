@@ -70,6 +70,22 @@ def _format_revenue_tick(value: float, _pos: float) -> str:
     return f"{value:.0f}"
 
 
+def _format_month_label(period_str: str, translator: Translator) -> str:
+    """Convert a 'YYYY-MM' period string into a localized short month label.
+
+    Args:
+        period_str: Year-month string such as '2026-01'.
+        translator: Active Translator instance.
+
+    Returns:
+        Localized short month name (e.g., 'ene' or 'Jan').
+    """
+    parts: list[str] = period_str.split("-")
+    if len(parts) == 2 and parts[1].isdigit():
+        return translator.t(f"months.m{int(parts[1]):02d}")
+    return period_str
+
+
 def format_summary_message(
     result: AnalysisResult,
     quality_log: QualityLog,
@@ -303,9 +319,10 @@ def render_summary_png(
         )
         bottom_vals = bottom_vals + heights
 
-    short_labels: list[str] = [str(p)[2:] for p in monthly_df.index]
+    month_labels: list[str] = [_format_month_label(str(p), translator) for p in monthly_df.index]
     ax_chart.set_xticks(x_pos)
-    ax_chart.set_xticklabels(short_labels, rotation=35, ha="right", fontsize=8, color=COLOR_TEXT_MUTED)
+    ax_chart.set_xticklabels(month_labels, fontsize=8.5, color=COLOR_TEXT_MUTED)
+    
     ax_chart.tick_params(axis="y", labelsize=8, colors=COLOR_TEXT_MUTED, pad=5)
     ax_chart.set_ylabel(
         translator.t("charts.revenue_axis"),

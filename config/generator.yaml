@@ -3,7 +3,11 @@ company_name: "Suministros Atlántico"
 sku_count: 300
 months: 12
 target_sales_rows: 20000
-end_date: "2026-12-20"
+end_date: "2026-12-18"   # Friday: last invoicing day of the week
+
+# Target 12-month net revenue of the fictional distributor (EUR).
+# A regional hardware/industrial supplies distributor with ~300 active SKUs.
+annual_revenue: 1800000
 
 warehouse_title: "INVENTARIO GENERAL DE ALMACÉN - SUMINISTROS ATLÁNTICO"
 warehouse_subtitle: "Exportación ERP automática"
@@ -13,17 +17,46 @@ location_prefix: "PASILLO-"
 customer_prefix: "CLI-"
 invoice_prefix: "FAC-"
 
-product_prefixes:
-  - "Tornillo"
-  - "Arandela"
-  - "Válvula"
-  - "Llave"
-  - "Tuberia"
-  - "Cable"
-  - "Taladro"
-  - "Broca"
-  - "Guante"
-  - "Sellador"
+# Commercial behaviour of the synthetic business
+customers:
+  count: 180              # active B2B customers (installers, workshops, shops)
+  pareto_alpha: 1.2       # a few big accounts generate most invoices
+  discounts_pct: [0, 0, 0, 0, 3, 5, 8, 10]
+  lines_per_invoice_mean: 3.0
+
+demand:
+  revenue_lognormal_sigma: 1.6    # SKU revenue concentration (~20% of SKUs -> ~70-75% of revenue)
+  max_sku_revenue_share: 0.04     # no single SKU above 4% of revenue
+  # Probability of a demand profile by revenue rank (0 = best seller, 1 = tail).
+  # Best sellers are mostly stable; the tail is mostly irregular.
+  stable_prob_top: 0.70
+  stable_prob_tail: 0.10
+  irregular_prob_top: 0.05
+  irregular_prob_tail: 0.65
+  seasonal_type_prob: 1.0         # SKUs of a seasonal product type follow its season
+  stable_noise_sd: 0.07
+  irregular_sigma: 0.85
+  irregular_zero_month_prob: 0.25
+  return_line_rate: 0.015
+  dead_stock_share: 0.05          # of SKUs; slow movers outside the top 30%, pricier more likely
+  low_stock_share: 0.04           # of SKUs; picked from the top quarter by revenue
+  overstock_share: 0.05           # of the remaining SKUs
+  dead_stock_last_month: 7        # dead items stopped selling after July
+  safety_days_by_profile: {stable: 7, seasonal: 14, irregular: 21}
+  normal_buffer_days: [8, 75]     # stock above lead time + safety stock
+  overstock_coverage_days: [200, 420]
+  low_stock_coverage_days: [1, 6]
+
+# Lead times by supplier sheet (same order as mapping.yaml suppliers.sheets)
+supplier_lead_times:
+  - [3, 5, 7]      # Proveedor_Norte: regional wholesaler
+  - [10, 14, 21]   # Proveedor_Sur: manufacturer / importer
+
+# Product tiers multiply price and dampen volume
+tiers:
+  - {suffix: "", price_factor: 1.00, volume_factor: 1.00}
+  - {suffix: "Pro", price_factor: 1.35, volume_factor: 0.55}
+  - {suffix: "Eco", price_factor: 0.80, volume_factor: 0.40}
 
 families:
   - canonical: "Ferretería"
@@ -36,3 +69,150 @@ families:
     typo: "Iluminacion"
   - canonical: "Protección"
     typo: "Proteccion"
+
+# Catalog model. Prices are sale prices per selling unit (box, roll, piece), EUR.
+# Variants are listed from smallest/cheapest to largest/most expensive.
+# line_qty: typical units on one invoice line; share: relative weight in the catalog.
+product_types:
+  - name: "Tornillo hexagonal DIN 933 zincado (caja 100)"
+    family: "Ferretería"
+    price: [6.0, 38.0]
+    line_qty: [1, 12]
+    share: 1.3
+    variants: ["M6x20", "M6x30", "M8x20", "M8x30", "M8x40", "M8x60", "M10x30", "M10x50", "M10x80", "M12x40", "M12x60", "M12x100"]
+  - name: "Arandela plana DIN 125 zincada (bolsa 500)"
+    family: "Ferretería"
+    price: [4.0, 22.0]
+    line_qty: [1, 8]
+    share: 0.8
+    variants: ["M5", "M6", "M8", "M10", "M12", "M14", "M16"]
+  - name: "Taco nylon con tornillo (caja 50)"
+    family: "Ferretería"
+    price: [4.0, 15.0]
+    line_qty: [1, 10]
+    share: 0.7
+    variants: ["6x30", "8x40", "8x50", "10x60", "12x70"]
+  - name: "Broca HSS metal"
+    family: "Ferretería"
+    price: [2.5, 14.0]
+    line_qty: [1, 10]
+    share: 0.8
+    variants: ["3 mm", "4 mm", "5 mm", "6 mm", "6,5 mm", "8 mm", "10 mm", "12 mm"]
+  - name: "Taladro percutor"
+    family: "Ferretería"
+    price: [55.0, 220.0]
+    line_qty: [1, 2]
+    share: 0.4
+    variants: ["650 W", "800 W", "1.000 W", "18 V batería"]
+  - name: "Llave combinada cromo-vanadio"
+    family: "Ferretería"
+    price: [4.0, 18.0]
+    line_qty: [1, 6]
+    share: 0.5
+    variants: ["8 mm", "10 mm", "13 mm", "17 mm", "19 mm", "22 mm"]
+  - name: "Válvula de esfera latón PN25"
+    family: "Fontanería"
+    price: [5.5, 45.0]
+    line_qty: [1, 12]
+    share: 1.0
+    variants: ["1/2\"", "3/4\"", "1\"", "1 1/4\"", "1 1/2\"", "2\""]
+  - name: "Tubo multicapa PEX-AL-PEX (rollo 100 m)"
+    family: "Fontanería"
+    price: [75.0, 260.0]
+    line_qty: [1, 3]
+    share: 0.5
+    variants: ["16 mm", "20 mm", "26 mm", "32 mm"]
+  - name: "Codo PVC evacuación 87°"
+    family: "Fontanería"
+    price: [0.8, 7.0]
+    line_qty: [5, 40]
+    share: 0.8
+    variants: ["32 mm", "40 mm", "50 mm", "75 mm", "90 mm", "110 mm", "125 mm"]
+  - name: "Manguera de riego reforzada"
+    family: "Fontanería"
+    price: [14.0, 55.0]
+    line_qty: [1, 6]
+    share: 0.5
+    season: summer
+    variants: ["1/2\" 15 m", "1/2\" 25 m", "5/8\" 25 m", "3/4\" 25 m", "5/8\" 50 m", "3/4\" 50 m"]
+  - name: "Silicona neutra 300 ml"
+    family: "Fontanería"
+    price: [3.0, 7.0]
+    line_qty: [6, 48]
+    share: 0.7
+    variants: ["blanco", "transparente", "gris", "negro"]
+  - name: "Cable H07V-K (rollo 100 m)"
+    family: "Electricidad"
+    price: [28.0, 120.0]
+    line_qty: [1, 8]
+    share: 1.1
+    variants: ["1,5 mm² azul", "1,5 mm² marrón", "2,5 mm² azul", "2,5 mm² marrón", "2,5 mm² tierra", "4 mm² negro", "6 mm² negro"]
+  - name: "Interruptor diferencial 30 mA"
+    family: "Electricidad"
+    price: [22.0, 95.0]
+    line_qty: [1, 6]
+    share: 0.6
+    variants: ["2P 25 A", "2P 40 A", "2P 63 A", "4P 40 A"]
+  - name: "Magnetotérmico 1P+N"
+    family: "Electricidad"
+    price: [6.0, 18.0]
+    line_qty: [2, 20]
+    share: 0.8
+    variants: ["10 A", "16 A", "20 A", "25 A", "32 A"]
+  - name: "Base de enchufe Schuko"
+    family: "Electricidad"
+    price: [2.2, 9.0]
+    line_qty: [5, 40]
+    share: 0.7
+    variants: ["blanca", "negra", "superficie estanca IP54"]
+  - name: "Bombilla LED"
+    family: "Iluminación"
+    price: [1.4, 5.5]
+    line_qty: [10, 100]
+    share: 0.9
+    variants: ["E14 5 W", "GU10 6 W", "E27 9 W", "E27 12 W", "E27 15 W"]
+  - name: "Proyector LED exterior IP65"
+    family: "Iluminación"
+    price: [12.0, 75.0]
+    line_qty: [1, 8]
+    share: 0.6
+    season: winter
+    variants: ["20 W", "30 W", "50 W", "100 W", "150 W"]
+  - name: "Tira LED 5 m"
+    family: "Iluminación"
+    price: [9.0, 32.0]
+    line_qty: [1, 10]
+    share: 0.5
+    variants: ["3000 K", "4000 K", "6000 K", "RGB"]
+  - name: "Guantes nitrilo desechables (caja 100)"
+    family: "Protección"
+    price: [5.0, 11.0]
+    line_qty: [2, 20]
+    share: 0.8
+    variants: ["talla S", "talla M", "talla L", "talla XL"]
+  - name: "Guante anticorte nivel C"
+    family: "Protección"
+    price: [3.0, 9.0]
+    line_qty: [6, 60]
+    share: 0.6
+    variants: ["talla 7", "talla 8", "talla 9", "talla 10"]
+  - name: "Gafas de protección"
+    family: "Protección"
+    price: [2.0, 9.0]
+    line_qty: [3, 30]
+    share: 0.5
+    variants: ["incolora", "ahumada", "panorámica antivaho"]
+  - name: "Mascarilla FFP2 (caja 20)"
+    family: "Protección"
+    price: [6.0, 14.0]
+    line_qty: [1, 15]
+    share: 0.4
+    season: winter
+    variants: ["sin válvula", "con válvula"]
+  - name: "Chaqueta impermeable alta visibilidad"
+    family: "Protección"
+    price: [18.0, 45.0]
+    line_qty: [1, 6]
+    share: 0.4
+    season: winter
+    variants: ["talla M", "talla L", "talla XL", "talla XXL"]
