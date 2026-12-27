@@ -10,6 +10,8 @@ import pandas as pd
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
 from openpyxl.chart.data_source import NumFmt
+from openpyxl.chart.marker import DataPoint
+from openpyxl.chart.shapes import GraphicalProperties
 from openpyxl.formatting.rule import CellIsRule, ColorScaleRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -63,6 +65,8 @@ COLOR_SCALE_MID: str = "FEF08A"
 COLOR_SCALE_HIGH: str = "86EFAC"
 
 ABC_SERIES_COLORS: tuple[str, ...] = (COLOR_NAVY, COLOR_BLUE_MID, COLOR_BLUE_LIGHT)
+PARTIAL_MONTH_TINT: float = 0.55  # share of white mixed into the bar colour of an incomplete month
+PARTIAL_MONTH_MARK: str = "*"
 
 # Matrix shading RGB endpoints (pale blue -> deep navy)
 MATRIX_LIGHT_RGB: tuple[int, int, int] = (239, 246, 255)
@@ -198,6 +202,21 @@ def _autosize_columns(
                 max_len = max(max_len, len(str(val)))
         width: float = min(max(float(max_len) + COL_WIDTH_PADDING, MIN_COL_WIDTH), MAX_COL_WIDTH)
         ws.column_dimensions[get_column_letter(col_idx)].width = width
+
+
+def _tint_hex(hex_color: str, white_share: float) -> str:
+    """Blend an RRGGBB colour with white.
+
+    Args:
+        hex_color: Colour as 'RRGGBB'.
+        white_share: Fraction of white to mix in (0 = unchanged, 1 = white).
+
+    Returns:
+        Blended colour as 'RRGGBB'.
+    """
+    rgb: list[int] = [int(hex_color[i : i + 2], 16) for i in (0, 2, 4)]
+    mixed: list[int] = [round(c + (255 - c) * white_share) for c in rgb]
+    return "".join(f"{c:02X}" for c in mixed)
 
 
 def _format_month_label(period_str: str, translator: Translator) -> str:
@@ -462,17 +481,25 @@ def _build_summary_sheet(
 
     monthly_df: pd.DataFrame = result.monthly_revenue
     monthly_last_row: int = MONTHLY_HEADER_ROW
+    partial_idx: int | None = None
     for r_offset, (period_str, row_data) in enumerate(monthly_df.iterrows()):
         row_idx = MONTHLY_FIRST_DATA_ROW + r_offset
         monthly_last_row = row_idx
         ws.row_dimensions[row_idx].height = TABLE_DATA_HEIGHT
         
-        m_cell = ws.cell(
-            row=row_idx,
-            column=1,
-            value=_format_month_label(str(period_str), translator),
+        is_partial: bool = str(period_str) == result.partial_month
+        month_label: str = _format_month_label(str(period_str), translator)
+        if is_partial:
+            partial_idx = r_offset
+            month_label += PARTIAL_MONTH_MARK
+        row_font: Font = Font(
+            name=FONT_FAMILY,
+            color=COLOR_TEXT_MUTED if is_partial else COLOR_TEXT_DARK,
+            size=9,
+            italic=is_partial,
         )
-        m_cell.font = Font(name=FONT_FAMILY, color=COLOR_TEXT_DARK, size=9)
+        m_cell = ws.cell(row=row_idx, column=1, value=month_label)
+        m_cell.font = row_font
         m_cell.border = CELL_BORDER
         m_cell.alignment = Alignment(horizontal="center", vertical="center")
 
@@ -482,7 +509,7 @@ def _build_summary_sheet(
                 column=c_offset,
                 value=_to_excel_value(round(float(row_data[abc_label]), 2)),
             )
-            v_cell.font = Font(name=FONT_FAMILY, color=COLOR_TEXT_DARK, size=9)
+            v_cell.font = row_font
             v_cell.number_format = FMT_EUR_INT
             v_cell.border = CELL_BORDER
             v_cell.alignment = Alignment(horizontal="right", vertical="center")
@@ -539,9 +566,39 @@ def _build_summary_sheet(
     for idx, series in enumerate(chart.series):
         if idx < len(ABC_SERIES_COLORS) and series.graphicalProperties is not None:
             series.graphicalProperties.solidFill = ABC_SERIES_COLORS[idx]
-    
+            if partial_idx is not None:
+                # Lighter bar for the month in progress
+                point: DataPoint = DataPoint(idx=partial_idx)
+                point.graphicalProperties = GraphicalProperties(
+                    solidFill=_tint_hex(ABC_SERIES_COLORS[idx], PARTIAL_MONTH_TINT)
+                )
+                series.dPt.append(point)
+
     ws.add_chart(chart, CHART_ANCHOR_CELL)
-    summary_area: str = f"A1:{get_column_letter(SUMMARY_LAST_COL)}{monthly_last_row}"
+
+    summary_last_row: int = monthly_last_row
+    if result.partial_month is not None and result.partial_month_days is not None:
+        note_row: int = monthly_last_row + 1
+        days_done, days_total = result.partial_month_days
+        ws.merge_cells(start_row=note_row, start_column=1, end_row=note_row, end_column=1 + len(ABC_CLASSES))
+        note_cell = ws.cell(
+            row=note_row,
+            column=1,
+            value=translator.t(
+                "charts.partial_month_note",
+                month=_format_month_label(result.partial_month, translator),
+                date=result.as_of_date.strftime("%d/%m/%Y"),
+                days=days_done,
+                total=days_total,
+                xyz_months=result.xyz_months_used,
+            ),
+        )
+        note_cell.font = Font(name=FONT_FAMILY, color=COLOR_TEXT_MUTED, size=8, italic=True)
+        note_cell.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.row_dimensions[note_row].height = 36
+        summary_last_row = note_row
+
+    summary_area: str = f"A1:{get_column_letter(SUMMARY_LAST_COL)}{summary_last_row}"
     _configure_print_layout(ws, fit_to_height=1, print_area=summary_area)
 
 
@@ -828,6 +885,7 @@ def _build_quality_sheet(
         value=translator.t(
             "notifications.quality_line",
             corrected=quality_log.total_corrected,
+            converted=quality_log.total_converted,
             discarded=quality_log.total_discarded,
         ),
     )

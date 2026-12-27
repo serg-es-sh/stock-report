@@ -21,8 +21,8 @@ El resultado clave para el responsable de compras cada lunes: artículos ordenad
 ## Qué hace el pipeline
 
 1. **Ingesta y limpieza (`loader.py`, `quality.py`):** lee ventas CSV (`;`, coma decimal, `latin-1`), stock XLSX (cabecera desplazada, celdas combinadas, «12 uds», múltiples ubicaciones) y tarifas multi-hoja («3,45 €», duplicados, tildes inconsistentes).
-2. **Auditoría transparente:** cada fila leída, corregida o descartada queda registrada con ejemplos de SKU en la hoja **Calidad de datos**.
-3. **Analítica (`analytics.py`):** clasificación ABC/XYZ, margen bruto, cobertura en días (ventana de 90 días), punto de pedido con stock de seguridad por clase XYZ, cantidad sugerida de pedido, stock muerto y sobrestock.
+2. **Auditoría transparente:** cada fila leída, corregida, con formato convertido o descartada queda registrada con ejemplos de SKU en la hoja **Calidad de datos**.
+3. **Analítica (`analytics.py`):** clasificación ABC/XYZ, margen bruto, cobertura en días (ventana de 90 días), punto de pedido con stock de seguridad por clase XYZ, cantidad sugerida de pedido, stock muerto y sobrestock. El mes en curso se marca como incompleto en los gráficos y XYZ se calcula solo con meses completos (un mes a medias parecería una caída de demanda).
 4. **Entrega (`excel_builder.py`, `notifier.py`):** genera `stock_report_AAAA-MM-DD.xlsx` (5 hojas sin fórmulas, listo para Excel, LibreOffice e impresión en A4 horizontal), resumen gráfico en PNG y envío opcional por Telegram o correo SMTP.
 
 ## Inicio rápido

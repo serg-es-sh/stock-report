@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import calendar
+
 import math
 from datetime import date, timedelta
 from typing import Any
@@ -20,6 +22,7 @@ from stock_report.constants import (
     CV_DDOF,
     DAYS_IN_YEAR,
     FLOAT_ROUND_PRECISION,
+    MIN_XYZ_MONTHS,
     MONTHS_IN_YEAR,
     OVERSTOCK_STRICT_ABC,
     OVERSTOCK_STRICT_XYZ,
@@ -65,6 +68,7 @@ def classify_abc(
     return labels.reindex(sku_revenue.index)
 
 
+
 def classify_xyz(
     monthly_quantities: pd.DataFrame,
     class_x_max_cv: float,
@@ -99,6 +103,56 @@ def classify_xyz(
     labels.loc[positive_mean_mask & (cv_values <= class_y_max_cv)] = CLASS_Y
     labels.loc[positive_mean_mask & (cv_values <= class_x_max_cv)] = CLASS_X
     return labels, cv_values
+
+
+def partial_month_info(as_of_date: date) -> tuple[str | None, tuple[int, int] | None]:
+    """Detect whether the report month is still in progress.
+
+    Args:
+        as_of_date: Reference report date.
+
+    Returns:
+        Tuple of ('YYYY-MM', (days covered, days in month)) when the month is
+        incomplete, otherwise (None, None).
+    """
+    days_in_month: int = calendar.monthrange(as_of_date.year, as_of_date.month)[1]
+    if as_of_date.day >= days_in_month:
+        return None, None
+    return f"{as_of_date:%Y-%m}", (as_of_date.day, days_in_month)
+
+
+def select_xyz_months(
+    monthly_quantities: pd.DataFrame,
+    sales_df: pd.DataFrame,
+    as_of_date: date,
+    exclude_partial_month: bool,
+) -> pd.DataFrame:
+    """Keep only the months that are fully covered by the sales export for XYZ.
+
+    An incomplete current month looks like a demand drop and inflates the CV;
+    months before the first sale in the export are missing data, not zero demand.
+
+    Args:
+        monthly_quantities: SKU x month quantity matrix (12 Period columns).
+        sales_df: Normalized sales DataFrame.
+        as_of_date: Reference report date.
+        exclude_partial_month: Drop the current month when it is incomplete.
+
+    Returns:
+        Matrix restricted to complete, covered months (falls back to the full
+        matrix if fewer than MIN_XYZ_MONTHS would remain).
+    """
+    keep: list[pd.Period] = list(monthly_quantities.columns)
+    partial_label, _ = partial_month_info(as_of_date)
+    if exclude_partial_month and partial_label is not None:
+        current: pd.Period = pd.Period(as_of_date, freq="M")
+        keep = [p for p in keep if p != current]
+    if not sales_df.empty:
+        first_period: pd.Period = sales_df["date"].min().to_period("M")
+        keep = [p for p in keep if p >= first_period]
+    if len(keep) < MIN_XYZ_MONTHS:
+        return monthly_quantities
+    return monthly_quantities.loc[:, keep]
 
 
 def _build_monthly_quantity_matrix(
@@ -333,8 +387,14 @@ def run_analysis(datasets: LoadedDatasets, settings: dict[str, Any]) -> Analysis
         class_b_max_share=float(abc_cfg["class_b_max_share"]),
     )
     monthly_qty: pd.DataFrame = _build_monthly_quantity_matrix(sales_df, all_skus, as_of_date)
-    xyz_labels, cv_values = classify_xyz(
+    xyz_qty: pd.DataFrame = select_xyz_months(
         monthly_qty,
+        sales_df,
+        as_of_date,
+        exclude_partial_month=bool(xyz_cfg.get("exclude_partial_month", True)),
+    )
+    xyz_labels, cv_values = classify_xyz(
+        xyz_qty,
         class_x_max_cv=float(xyz_cfg["class_x_max_cv"]),
         class_y_max_cv=float(xyz_cfg["class_y_max_cv"]),
     )
@@ -464,6 +524,7 @@ def run_analysis(datasets: LoadedDatasets, settings: dict[str, Any]) -> Analysis
     matrix_counts, matrix_revenue_pct = _build_abc_xyz_matrices(detail, total_revenue)
     abc_map: dict[str, str] = dict(zip(detail["sku"], detail["abc_class"]))
     monthly_revenue: pd.DataFrame = _build_monthly_revenue_by_abc(sales_df, abc_map, as_of_date)
+    partial_label, partial_days = partial_month_info(as_of_date)
 
     kpis: ReportKPIs = ReportKPIs(
         total_revenue=total_revenue,
@@ -482,6 +543,9 @@ def run_analysis(datasets: LoadedDatasets, settings: dict[str, Any]) -> Analysis
         matrix_counts=matrix_counts,
         matrix_revenue_pct=matrix_revenue_pct,
         monthly_revenue=monthly_revenue,
+        partial_month=partial_label,
+        partial_month_days=partial_days,
+        xyz_months_used=int(xyz_qty.shape[1]),
         kpis=kpis,
         as_of_date=as_of_date,
     )

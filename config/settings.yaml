@@ -11,6 +11,8 @@ abc:
 xyz:
   class_x_max_cv: 0.25
   class_y_max_cv: 0.50
+  # Use only complete months: an unfinished current month looks like a demand drop
+  exclude_partial_month: true
 
 inventory:
   coverage_window_days: 90

@@ -16,6 +16,7 @@ charts:
   month_axis: "Mes"
   revenue_axis: "Facturación (€)"
   matrix_title: "Matriz ABC × XYZ (SKU / % facturación)"
+  partial_month_note: "* {month}: mes en curso, datos hasta el {date} ({days} de {total} días). Clases XYZ calculadas con {xyz_months} meses completos."
 
 columns:
   sku: SKU
@@ -69,7 +70,7 @@ notifications:
   reorder_line: "Reponer ya: {total} SKU ({class_a} clase A)"
   dead_stock_line: "Stock muerto: {total} SKU · {amount} € inmovilizados"
   overstock_line: "Sobrestock: {total} SKU"
-  quality_line: "Calidad de datos: {corrected} filas corregidas, {discarded} descartadas"
+  quality_line: "Calidad de datos: {corrected} filas corregidas, {converted} formatos convertidos, {discarded} descartadas"
 
 errors:
   file_not_found: "No se encontró el archivo requerido: {path}"
@@ -84,6 +85,7 @@ errors:
 
 quality_actions:
   corrected: Corregida
+  converted: Formato convertido
   discarded: Descartada
   info: Informativa
 

@@ -58,3 +58,7 @@ class AnalysisResult:
     monthly_revenue: pd.DataFrame
     kpis: ReportKPIs
     as_of_date: date
+    # Current month when the report date is not its last day: (days covered, days in month)
+    partial_month: str | None = None
+    partial_month_days: tuple[int, int] | None = None
+    xyz_months_used: int = 12

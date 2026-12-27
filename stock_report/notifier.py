@@ -70,6 +70,9 @@ def _format_revenue_tick(value: float, _pos: float) -> str:
     return f"{value:.0f}"
 
 
+PARTIAL_BAR_ALPHA: float = 0.45
+
+
 def _format_month_label(period_str: str, translator: Translator) -> str:
     """Convert a 'YYYY-MM' period string into a localized short month label.
 
@@ -120,6 +123,7 @@ def format_summary_message(
         translator.t(
             "notifications.quality_line",
             corrected=quality_log.total_corrected,
+            converted=quality_log.total_converted,
             discarded=quality_log.total_discarded,
         ),
     ]
@@ -307,9 +311,15 @@ def render_summary_png(
     x_pos: np.ndarray = np.arange(len(monthly_df.index))
     bottom_vals: np.ndarray = np.zeros(len(monthly_df.index), dtype=float)
 
+    period_labels: list[str] = [str(p) for p in monthly_df.index]
+    partial_idx: int | None = (
+        period_labels.index(result.partial_month)
+        if result.partial_month in period_labels
+        else None
+    )
     for idx, abc_label in enumerate(ABC_CLASSES):
         heights: np.ndarray = monthly_df[abc_label].to_numpy(dtype=float)
-        ax_chart.bar(
+        bars = ax_chart.bar(
             x_pos,
             heights,
             bottom=bottom_vals,
@@ -317,9 +327,16 @@ def render_summary_png(
             label=abc_label,
             width=0.68,
         )
+        if partial_idx is not None:
+            # Month in progress: faded and hatched so it is not read as a demand drop
+            bars[partial_idx].set_alpha(PARTIAL_BAR_ALPHA)
+            bars[partial_idx].set_hatch("///")
+            bars[partial_idx].set_edgecolor("#FFFFFF")
         bottom_vals = bottom_vals + heights
 
-    month_labels: list[str] = [_format_month_label(str(p), translator) for p in monthly_df.index]
+    month_labels: list[str] = [_format_month_label(p, translator) for p in period_labels]
+    if partial_idx is not None:
+        month_labels[partial_idx] += "*"
     ax_chart.set_xticks(x_pos)
     ax_chart.set_xticklabels(month_labels, fontsize=8.5, color=COLOR_TEXT_MUTED)
     
@@ -338,6 +355,26 @@ def render_summary_png(
     ax_chart.spines["bottom"].set_color(COLOR_BORDER)
     ax_chart.legend(frameon=False, ncol=3, loc="lower right", bbox_to_anchor=(1.0, 1.01), fontsize=9)
     
+    if result.partial_month is not None and result.partial_month_days is not None:
+        days_done, days_total = result.partial_month_days
+        bg_ax.text(
+            0.97,
+            0.085,
+            translator.t(
+                "charts.partial_month_note",
+                month=_format_month_label(result.partial_month, translator),
+                date=result.as_of_date.strftime("%d/%m/%Y"),
+                days=days_done,
+                total=days_total,
+                xyz_months=result.xyz_months_used,
+            ),
+            color=COLOR_TEXT_MUTED,
+            fontsize=8.5,
+            style="italic",
+            ha="right",
+            va="center",
+        )
+
     # Data quality footer
     bg_ax.text(
         0.5,
@@ -345,6 +382,7 @@ def render_summary_png(
         translator.t(
             "notifications.quality_line",
             corrected=quality_log.total_corrected,
+            converted=quality_log.total_converted,
             discarded=quality_log.total_discarded,
         ),
         color=COLOR_TEXT_MUTED,

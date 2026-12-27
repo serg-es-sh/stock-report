@@ -12,7 +12,13 @@ import pandas as pd
 
 from stock_report.i18n import Translator
 from stock_report.models import LoadedDatasets, UserFacingError
-from stock_report.quality import ACTION_CORRECTED, ACTION_DISCARDED, ACTION_INFO, QualityLog
+from stock_report.quality import (
+    ACTION_CONVERTED,
+    ACTION_CORRECTED,
+    ACTION_DISCARDED,
+    ACTION_INFO,
+    QualityLog,
+)
 
 NUMERIC_REGEX: re.Pattern[str] = re.compile(r"-?\d+(?:[.,]\d+)?")
 MAX_DETAIL_SKUS: int = 5
@@ -309,7 +315,7 @@ def load_stock(
     quality_log.add(
         file_name,
         "sku_normalized",
-        ACTION_CORRECTED,
+        ACTION_CONVERTED,
         len(norm_skus),
         details=_format_sku_examples(norm_skus),
     )
@@ -355,7 +361,7 @@ def load_stock(
     quality_log.add(
         file_name,
         "multi_location_aggregated",
-        ACTION_CORRECTED,
+        ACTION_INFO,
         len(multi_loc_sku_list),
         details=_format_sku_examples(multi_loc_sku_list),
     )
@@ -423,7 +429,7 @@ def load_suppliers(
     quality_log.add(
         file_name,
         "sku_normalized",
-        ACTION_CORRECTED,
+        ACTION_CONVERTED,
         len(norm_skus),
         details=_format_sku_examples(norm_skus),
     )
@@ -439,7 +445,7 @@ def load_suppliers(
     quality_log.add(
         file_name,
         "price_text_cleaned",
-        ACTION_CORRECTED,
+        ACTION_CONVERTED,
         len(cleaned_cost_skus),
         details=_format_sku_examples(cleaned_cost_skus),
     )

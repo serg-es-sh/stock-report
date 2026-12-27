@@ -46,3 +46,6 @@ MULTI_LOCATION_SKU_RATE: float = 0.20
 SUPPLIER_DUPLICATE_SKU_COUNT: int = 10
 MISSING_COST_SKU_COUNT: int = 8
 FAMILY_TYPO_RATE: float = 0.25
+
+# Minimum number of complete months required to compute XYZ on a reduced window
+MIN_XYZ_MONTHS: int = 6

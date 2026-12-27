@@ -16,6 +16,7 @@ charts:
   month_axis: "Month"
   revenue_axis: "Revenue (€)"
   matrix_title: "ABC × XYZ Matrix (SKUs / % Revenue)"
+  partial_month_note: "* {month}: month in progress, data up to {date} ({days} of {total} days). XYZ classes use {xyz_months} complete months."
 
 columns:
   sku: SKU
@@ -69,7 +70,7 @@ notifications:
   reorder_line: "Reorder now: {total} SKUs ({class_a} class A)"
   dead_stock_line: "Dead stock: {total} SKUs · {amount} € tied up"
   overstock_line: "Overstock: {total} SKUs"
-  quality_line: "Data quality: {corrected} rows corrected, {discarded} discarded"
+  quality_line: "Data quality: {corrected} rows corrected, {converted} formats converted, {discarded} discarded"
 
 errors:
   file_not_found: "Required file not found: {path}"
@@ -84,6 +85,7 @@ errors:
 
 quality_actions:
   corrected: Corrected
+  converted: Format converted
   discarded: Discarded
   info: Info
 

@@ -21,8 +21,8 @@ The sheet the buyer actually opens every Monday morning: items sorted by urgency
 ## Pipeline Overview
 
 1. **Ingestion & Cleaning (`loader.py`, `quality.py`):** reads dirty sales CSVs (`;`, decimal commas, `latin-1`), warehouse stock XLSX (offset headers, merged cells, text units like `"12 uds"`, multi-location SKUs), and multi-sheet supplier tariffs (currency strings, duplicate SKUs keeping last row, inconsistent accents).
-2. **Transparent Audit:** every read, corrected, or discarded row is logged with sample SKU codes on the **Data Quality** sheet.
-3. **Analytics (`analytics.py`):** ABC/XYZ classification, gross margin, 90-day coverage, reorder point with XYZ-based safety stock, suggested order quantity, dead stock, and overstock alerts.
+2. **Transparent Audit:** every read, corrected, format-converted, or discarded row is logged with sample SKU codes on the **Data Quality** sheet.
+3. **Analytics (`analytics.py`):** ABC/XYZ classification, gross margin, 90-day coverage, reorder point with XYZ-based safety stock, suggested order quantity, dead stock, and overstock alerts. The month in progress is flagged as incomplete on charts, and XYZ uses complete months only (a half-finished month would look like a demand drop).
 4. **Output (`excel_builder.py`, `notifier.py`):** builds a 5-sheet formatted `.xlsx` (formula-free, Excel/LibreOffice compatible, and print-ready in A4 landscape), a PNG executive dashboard, and optional Telegram or SMTP delivery.
 
 ## Quick Start

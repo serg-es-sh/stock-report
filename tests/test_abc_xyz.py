@@ -194,3 +194,38 @@ def test_gross_margin_ignores_missing_cost_after_sort() -> None:
     result = run_analysis(datasets, _build_test_settings())
     # Only B_HIGH_WITH_COST (rev 1000, cost 600, margin 400) has a known cost -> 40.0%
     assert result.kpis.gross_margin_pct == pytest.approx(40.0)
+
+
+def test_partial_month_info_detects_month_in_progress() -> None:
+    """A report date before month-end marks the month as partial; month-end does not."""
+    from stock_report.analytics import partial_month_info
+
+    assert partial_month_info(date(2026, 12, 18)) == ("2026-12", (18, 31))
+    assert partial_month_info(date(2026, 11, 30)) == (None, None)
+    assert partial_month_info(date(2028, 2, 29)) == (None, None)
+
+
+def test_xyz_excludes_partial_month_and_months_before_data() -> None:
+    """A stable SKU must stay X even though the current month is only half sold."""
+    from stock_report.analytics import classify_xyz, select_xyz_months
+
+    periods = pd.period_range(end=pd.Period("2026-12", freq="M"), periods=12, freq="M")
+    # 100 units every complete month, only 58 so far in December (18 of 31 days)
+    stable = [100.0] * 11 + [58.0]
+    matrix = pd.DataFrame([stable], index=["000001"], columns=periods)
+    sales = pd.DataFrame({"date": pd.to_datetime(["2026-01-02", "2026-12-18"])})
+
+    full_labels, _ = classify_xyz(matrix, 0.10, 0.50)
+    assert full_labels["000001"] == "Y"  # partial month inflates the CV
+
+    kept = select_xyz_months(matrix, sales, date(2026, 12, 18), exclude_partial_month=True)
+    assert list(kept.columns) == list(periods[:-1])
+    kept_labels, kept_cv = classify_xyz(kept, 0.10, 0.50)
+    assert kept_labels["000001"] == "X"
+    assert kept_cv["000001"] == pytest.approx(0.0)
+
+    # Months before the first sale in the export are missing data, not zero demand
+    late_sales = pd.DataFrame({"date": pd.to_datetime(["2026-04-01", "2026-12-18"])})
+    kept_late = select_xyz_months(matrix, late_sales, date(2026, 12, 18), exclude_partial_month=True)
+    assert str(kept_late.columns[0]) == "2026-04"
+    assert len(kept_late.columns) == 8

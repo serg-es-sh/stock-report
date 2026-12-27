@@ -8,6 +8,9 @@ from stock_report.i18n import Translator
 from stock_report.models import QualityRecord
 
 ACTION_CORRECTED: str = "corrected"
+# Systematic format conversions applied to every row of a file (numeric SKUs without
+# leading zeros, prices stored as "3,45 €"): reported apart so they do not inflate errors
+ACTION_CONVERTED: str = "converted"
 ACTION_DISCARDED: str = "discarded"
 ACTION_INFO: str = "info"
 
@@ -32,7 +35,7 @@ class QualityLog:
         Args:
             file_name: Source filename where the issue occurred.
             issue_key: Translation key under 'quality_issues'.
-            action: One of 'corrected', 'discarded', or 'info'.
+            action: One of 'corrected', 'converted', 'discarded', or 'info'.
             count: Number of affected rows or items.
             details: Optional technical detail or example.
         """
@@ -57,6 +60,11 @@ class QualityLog:
     def total_corrected(self) -> int:
         """Return total number of corrected rows across all files."""
         return sum(r.count for r in self._records if r.action == ACTION_CORRECTED)
+
+    @property
+    def total_converted(self) -> int:
+        """Return total number of rows whose format was converted across all files."""
+        return sum(r.count for r in self._records if r.action == ACTION_CONVERTED)
 
     @property
     def total_discarded(self) -> int:
