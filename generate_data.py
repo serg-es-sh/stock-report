@@ -47,7 +47,6 @@ SUMMER_PEAK_MONTHS: tuple[int, ...] = (5, 6, 7, 8)
 WINTER_PEAK_MONTHS: tuple[int, ...] = (11, 12, 1, 2)
 LAST_QUARTER_START_MONTH: int = 10
 MIN_LINES_PER_SKU_YEAR: int = 6
-LAST_WEEKDAY: int = 4  # Friday; the distributor invoices Monday to Friday
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -315,19 +314,65 @@ def _month_multipliers(profile: str, rng: np.random.Generator, demand_cfg: dict[
     return mult / mult.mean()
 
 
-def _business_days(year: int, month: int, last_day: int) -> list[date]:
-    """List Monday-to-Friday dates of a month up to last_day.
+def load_invoicing_calendar(gen_cfg: dict[str, Any], year: int) -> tuple[set[int], set[date]]:
+    """Read invoicing weekdays and holidays from the generator configuration.
+
+    Holidays are country-agnostic: fixed dates repeat every year ("MM-DD"),
+    movable ones (Easter, regional days) are given as full dates ("YYYY-MM-DD").
+
+    Args:
+        gen_cfg: Generator configuration dictionary.
+        year: Calendar year being generated.
+
+    Returns:
+        Tuple of (weekday numbers with Monday = 0, holiday dates within the year).
+
+    Raises:
+        ValueError: If a holiday entry is not "MM-DD" or "YYYY-MM-DD".
+    """
+    cal_cfg: dict[str, Any] = gen_cfg.get("calendar", {}) or {}
+    workdays: set[int] = {int(d) for d in cal_cfg.get("workdays", [0, 1, 2, 3, 4])}
+    holidays: set[date] = set()
+    for raw in cal_cfg.get("holidays", []) or []:
+        text: str = str(raw).strip()
+        parts: list[str] = text.split("-")
+        try:
+            if len(parts) == 2:
+                holidays.add(date(year, int(parts[0]), int(parts[1])))
+            elif len(parts) == 3:
+                holiday: date = date.fromisoformat(text)
+                if holiday.year == year:
+                    holidays.add(holiday)
+            else:
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid holiday '{text}' in generator.yaml: use 'MM-DD' or 'YYYY-MM-DD'."
+            ) from exc
+    return workdays, holidays
+
+
+def _business_days(
+    year: int,
+    month: int,
+    last_day: int,
+    workdays: set[int],
+    holidays: set[date],
+) -> list[date]:
+    """List invoicing days of a month up to last_day (working weekdays, no holidays).
 
     Args:
         year: Calendar year.
         month: Calendar month (1-12).
         last_day: Last day of the month to include.
+        workdays: Weekday numbers when the business invoices (Monday = 0).
+        holidays: Non-working dates.
 
     Returns:
         List of business dates.
     """
     days: list[date] = [date(year, month, d) for d in range(1, last_day + 1)]
-    return [d for d in days if d.weekday() <= LAST_WEEKDAY]
+    return [d for d in days if d.weekday() in workdays and d not in holidays]
 
 
 def generate_sales_csv(
@@ -360,16 +405,23 @@ def generate_sales_csv(
     dead_last_month: int = int(demand_cfg["dead_stock_last_month"])
     return_rate: float = float(demand_cfg["return_line_rate"])
 
+    workdays, holidays = load_invoicing_calendar(gen_cfg, end_dt.year)
     month_days: dict[int, list[date]] = {
         m: _business_days(
             end_dt.year,
             m,
             end_dt.day if m == end_dt.month else calendar.monthrange(end_dt.year, m)[1],
+            workdays,
+            holidays,
         )
         for m in range(1, end_dt.month + 1)
     }
     full_month_days: dict[int, int] = {
-        m: len(_business_days(end_dt.year, m, calendar.monthrange(end_dt.year, m)[1]))
+        m: len(
+            _business_days(
+                end_dt.year, m, calendar.monthrange(end_dt.year, m)[1], workdays, holidays
+            )
+        )
         for m in month_days
     }
 

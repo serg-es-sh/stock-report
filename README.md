@@ -62,6 +62,7 @@ python -m pytest
 
 - `config/settings.yaml`: idioma por defecto (`es` o `en`), umbrales ABC/XYZ, días de cobertura, stock de seguridad y rutas.
 - `config/mapping.yaml`: nombres de columnas, codificación, separador y hojas del proveedor.
+- `config/generator.yaml`: datos sintéticos de demostración: catálogo, facturación, perfiles de demanda y **calendario de facturación** (`calendar.workdays` y `calendar.holidays`). Por defecto, días laborables de lunes a viernes y festivos nacionales de España. Para otro país o región, sustituye la lista: fechas fijas como `"MM-DD"` y móviles (Semana Santa, fiestas locales) como `"YYYY-MM-DD"`.
 - `locales/es.yaml` y `locales/en.yaml`: textos de interfaz, hojas de Excel, cabeceras, meses y mensajes.
 - `.env`: copia `.env.example` a `.env` para configurar Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) o SMTP. Nunca subas `.env` al repositorio.
 

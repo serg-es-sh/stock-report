@@ -114,7 +114,7 @@ before_slide:
   suppliers_dup_badge: "SKU duplicado"
   suppliers_typo_badge: "Tildes / errores"
   suppliers_note: "Se conserva el último precio y cada incidencia pasa a «Calidad de datos»"
-  footer: "10 tipos de incidencias reales limpiadas y auditadas automáticamente en cada ejecución"
+  footer: "{count} tipos de incidencias reales limpiadas y auditadas automáticamente en cada ejecución"
 
 months:
   m01: "ene"

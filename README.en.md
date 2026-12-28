@@ -62,6 +62,7 @@ python -m pytest
 
 - `config/settings.yaml`: default locale (`es` or `en`), ABC/XYZ cutoffs, safety stock days, dead-stock and overstock thresholds.
 - `config/mapping.yaml`: source filenames, column names, delimiters, encodings, and supplier sheet names.
+- `config/generator.yaml`: synthetic demo data: catalog, revenue, demand profiles and the **invoicing calendar** (`calendar.workdays` and `calendar.holidays`). Defaults to Monday–Friday and Spain's national public holidays. For another country or region, replace the list: fixed dates as `"MM-DD"`, movable ones (Easter, local holidays) as `"YYYY-MM-DD"`.
 - `locales/es.yaml` & `locales/en.yaml`: all UI labels, Excel sheet names, headers, month names, and notification templates.
 - `.env`: copy `.env.example` to `.env` for Telegram Bot API or SMTP credentials. Never commit `.env`.
 

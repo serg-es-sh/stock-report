@@ -5,6 +5,25 @@ months: 12
 target_sales_rows: 20000
 end_date: "2026-12-18"   # Friday: last invoicing day of the week
 
+# Invoicing calendar: no sales lines are generated on non-working days.
+# Adapt it to the country/region of the business you simulate.
+calendar:
+  workdays: [0, 1, 2, 3, 4]        # Monday = 0 ... Sunday = 6 (add 5 to invoice on Saturdays)
+  # Fixed holidays repeat every year ("MM-DD"); movable or one-off days use "YYYY-MM-DD".
+  # Default: national public holidays of Spain. Add regional ones as needed,
+  # e.g. Galicia: "2026-04-02" (Jueves Santo), "05-17" (Letras Galegas), "07-25" (Santiago).
+  holidays:
+    - "01-01"        # Año Nuevo
+    - "01-06"        # Epifanía del Señor
+    - "2026-04-03"   # Viernes Santo
+    - "05-01"        # Fiesta del Trabajo
+    - "08-15"        # Asunción de la Virgen
+    - "10-12"        # Fiesta Nacional de España
+    - "11-01"        # Todos los Santos
+    - "12-06"        # Día de la Constitución
+    - "12-08"        # Inmaculada Concepción
+    - "12-25"        # Navidad
+
 # Target 12-month net revenue of the fictional distributor (EUR).
 # A regional hardware/industrial supplies distributor with ~300 active SKUs.
 annual_revenue: 1800000

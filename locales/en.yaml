@@ -114,7 +114,7 @@ before_slide:
   suppliers_dup_badge: "Duplicate SKU"
   suppliers_typo_badge: "Accent typos"
   suppliers_note: "Last price wins and every issue is logged in Data Quality"
-  footer: "10 real-world ERP data issues cleaned and audited automatically on every run"
+  footer: "{count} real-world ERP data issues cleaned and audited automatically on every run"
 
 months:
   m01: "Jan"

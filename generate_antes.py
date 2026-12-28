@@ -381,6 +381,15 @@ def render_before_slide(
     Returns:
         Path to the saved PNG image.
     """
+    # Every issue badge drawn on the slide is registered here, so the footer count
+    # always matches what the reader actually sees
+    issue_badges: list[str] = []
+
+    def pill(ax_: Axes, x: float, y: float, text: str, *args: Any, issue: bool = True, **kwargs: Any) -> None:
+        _draw_pill(ax_, x, y, text, *args, **kwargs)
+        if issue:
+            issue_badges.append(text)
+
     sales_cfg: dict[str, Any] = mapping["sales"]
     stock_cfg: dict[str, Any] = mapping["stock"]
     sup_cfg: dict[str, Any] = mapping["suppliers"]
@@ -450,7 +459,7 @@ def render_before_slide(
         fontweight="bold",
         va="center",
     )
-    _draw_pill(
+    pill(
         ax,
         c1_x + c1_w - 0.012,
         c1_y + c1_h - 0.022,
@@ -532,9 +541,9 @@ def render_before_slide(
             if tag == "duplicate":
                 dup_seen += 1
                 if dup_seen == 1:
-                    _draw_pill(ax, c1_x + 0.752, y_cursor - row_step / 2.0, lbl, bg, fg, brd, fontsize=7.8)
+                    pill(ax, c1_x + 0.752, y_cursor - row_step / 2.0, lbl, bg, fg, brd, fontsize=7.8)
             else:
-                _draw_pill(ax, c1_x + 0.752, y_cursor, lbl, bg, fg, brd, fontsize=7.8)
+                pill(ax, c1_x + 0.752, y_cursor, lbl, bg, fg, brd, fontsize=7.8)
         else:
             ax.add_patch(
                 Rectangle(
@@ -586,7 +595,7 @@ def render_before_slide(
         fontweight="bold",
         va="center",
     )
-    _draw_pill(
+    pill(
         ax,
         c2_x + c2_w - 0.012,
         c2_y + c2_h - 0.022,
@@ -670,9 +679,9 @@ def render_before_slide(
             ax.text(cx + cw / 2, y_top, val, fontsize=7.6, fontweight="bold" if is_bold else "normal", color=cell_fg, ha="center", va="center")
             cx += cw
 
-    _draw_pill(ax, c2_x + 0.016, c2_y + 0.044, translator.t("before_slide.stock_sku_badge"), COLOR_AMBER_BG, COLOR_AMBER_FG, COLOR_AMBER_BORDER, fontsize=7.3)
-    _draw_pill(ax, c2_x + 0.140, c2_y + 0.044, translator.t("before_slide.stock_units_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.3)
-    _draw_pill(ax, c2_x + 0.295, c2_y + 0.044, translator.t("before_slide.stock_multi_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.3)
+    pill(ax, c2_x + 0.016, c2_y + 0.044, translator.t("before_slide.stock_sku_badge"), COLOR_AMBER_BG, COLOR_AMBER_FG, COLOR_AMBER_BORDER, fontsize=7.3)
+    pill(ax, c2_x + 0.140, c2_y + 0.044, translator.t("before_slide.stock_units_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.3)
+    pill(ax, c2_x + 0.295, c2_y + 0.044, translator.t("before_slide.stock_multi_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.3)
     ax.text(c2_x + 0.016, c2_y + 0.016, translator.t("before_slide.stock_note"), fontsize=7.2, color=COLOR_TEXT_MUTED, va="center")
 
     # ===== CARD 3 (BOTTOM-RIGHT): Supplier Tariff XLSX =====
@@ -706,7 +715,7 @@ def render_before_slide(
         va="center",
     )
     sup_sheets: list[str] = list(sup_cfg["sheets"])
-    _draw_pill(
+    pill(
         ax,
         c3_x + c3_w - 0.012,
         c3_y + c3_h - 0.022,
@@ -716,6 +725,7 @@ def render_before_slide(
         COLOR_AMBER_BORDER,
         ha="right",
         fontsize=7.5,
+        issue=False,  # file structure, not a data issue
     )
 
     gx3: float = c3_x + 0.014
@@ -794,17 +804,17 @@ def render_before_slide(
         )
         tab_x += tab_w + 0.006
 
-    _draw_pill(ax, c3_x + 0.016, c3_y + 0.044, translator.t("before_slide.suppliers_currency_badge"), COLOR_AMBER_BG, COLOR_AMBER_FG, COLOR_AMBER_BORDER, fontsize=7.0)
-    _draw_pill(ax, c3_x + 0.145, c3_y + 0.044, translator.t("before_slide.suppliers_missing_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.0)
-    _draw_pill(ax, c3_x + 0.244, c3_y + 0.044, translator.t("before_slide.suppliers_dup_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.0)
-    _draw_pill(ax, c3_x + 0.354, c3_y + 0.044, translator.t("before_slide.suppliers_typo_badge"), COLOR_AMBER_BG, COLOR_AMBER_FG, COLOR_AMBER_BORDER, fontsize=7.0)
+    pill(ax, c3_x + 0.016, c3_y + 0.044, translator.t("before_slide.suppliers_currency_badge"), COLOR_AMBER_BG, COLOR_AMBER_FG, COLOR_AMBER_BORDER, fontsize=7.0)
+    pill(ax, c3_x + 0.145, c3_y + 0.044, translator.t("before_slide.suppliers_missing_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.0)
+    pill(ax, c3_x + 0.244, c3_y + 0.044, translator.t("before_slide.suppliers_dup_badge"), COLOR_RED_BG, COLOR_RED_FG, COLOR_RED_BORDER, fontsize=7.0)
+    pill(ax, c3_x + 0.354, c3_y + 0.044, translator.t("before_slide.suppliers_typo_badge"), COLOR_AMBER_BG, COLOR_AMBER_FG, COLOR_AMBER_BORDER, fontsize=7.0)
     ax.text(c3_x + 0.016, c3_y + 0.016, translator.t("before_slide.suppliers_note"), fontsize=7.2, color=COLOR_TEXT_MUTED, va="center")
 
     # Footer
     ax.text(
         0.5,
         0.042,
-        translator.t("before_slide.footer"),
+        translator.t("before_slide.footer", count=len(dict.fromkeys(issue_badges))),
         color=COLOR_TEXT_MUTED,
         fontsize=10,
         ha="center",
