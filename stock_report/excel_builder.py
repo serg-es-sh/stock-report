@@ -675,7 +675,7 @@ def _build_reorder_sheet(
         5: FMT_INT,
         6: FMT_INT,
         7: FMT_INT,
-        8: FMT_DEC_1,
+        8: FMT_INT,
         9: FMT_INT,
     }
     _write_styled_table(
@@ -809,7 +809,7 @@ def _build_detail_sheet(
         12: FMT_DEC_1,
         13: FMT_INT,
         14: FMT_INT,
-        15: FMT_DEC_1,
+        15: FMT_INT,
         16: FMT_INT,
         17: FMT_INT,
         18: FMT_EUR_DEC,

@@ -427,12 +427,16 @@ def run_analysis(datasets: LoadedDatasets, settings: dict[str, Any]) -> Analysis
         np.nan,
     )
     detail["safety_stock_days"] = detail["xyz_class"].map(safety_map).fillna(safety_map[CLASS_Z])
+    
+    raw_reorder_point: pd.Series = detail["avg_daily_sales"] * (
+        detail["lead_time_days"] + detail["safety_stock_days"]
+    )
     detail["reorder_point"] = np.where(
         detail["lead_time_days"].notna(),
-        detail["avg_daily_sales"] * (detail["lead_time_days"] + detail["safety_stock_days"]),
+        np.ceil(np.round(raw_reorder_point, FLOAT_ROUND_PRECISION)),
         np.nan,
     )
-
+    
     # Days without positive sales and frozen capital
     as_of_ts: pd.Timestamp = pd.Timestamp(as_of_date)
     detail["days_without_sales"] = np.where(
