@@ -142,17 +142,26 @@ def select_xyz_months(
         Matrix restricted to complete, covered months (falls back to the full
         matrix if fewer than MIN_XYZ_MONTHS would remain).
     """
-    keep: list[pd.Period] = list(monthly_quantities.columns)
+    periods: list[pd.Period] = [
+        pd.Period(col, freq="M") for col in monthly_quantities.columns
+    ]
     partial_label, _ = partial_month_info(as_of_date)
-    if exclude_partial_month and partial_label is not None:
-        current: pd.Period = pd.Period(as_of_date, freq="M")
-        keep = [p for p in keep if p != current]
-    if not sales_df.empty:
-        first_period: pd.Period = sales_df["date"].min().to_period("M")
-        keep = [p for p in keep if p >= first_period]
-    if len(keep) < MIN_XYZ_MONTHS:
+    current: pd.Period | None = (
+        pd.Period(as_of_date, freq="M")
+        if exclude_partial_month and partial_label is not None
+        else None
+    )
+    first_period: pd.Period | None = (
+        sales_df["date"].min().to_period("M") if not sales_df.empty else None
+    )
+    keep_mask: list[bool] = [
+        (current is None or p != current)
+        and (first_period is None or p >= first_period)
+        for p in periods
+    ]
+    if sum(keep_mask) < MIN_XYZ_MONTHS:
         return monthly_quantities
-    return monthly_quantities.loc[:, keep]
+    return monthly_quantities.loc[:, keep_mask]
 
 
 def _build_monthly_quantity_matrix(
