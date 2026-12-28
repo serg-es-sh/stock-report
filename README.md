@@ -1,4 +1,7 @@
 # Stock Report — Qué pedir y qué liquidar en un solo comando
+[![CI](https://github.com/serg-es-sh/stock-report/actions/workflows/ci.yml/badge.svg)](https://github.com/serg-es-sh/stock-report/actions/workflows/ci.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 > [Read in English](README.en.md)
 
